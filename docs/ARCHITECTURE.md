@@ -11,7 +11,9 @@ One Spring Boot application, split into packages by feature. Each feature owns i
 | `common` | Error format, health, shared configuration | Built |
 | `user` | Accounts and profile | Built |
 | `auth` | Signup, login, tokens, access rules, first admin | Built |
-| `match` | Matches, scoring engine, ball ingestion, simulator | Phase 2 |
+| `match` | Matches, ball ingestion, reads | Built |
+| `match.scoring` | Cricket rules as pure Java: no Spring, database or clock | Built |
+| `match.simulator` | Generates balls for simulated matches | Built |
 | `realtime` | WebSocket sessions, replay, Redis fan-out | Phase 3 |
 | `prediction` | Predictions, locking, scoring, leaderboard | Phase 4 |
 | `chat` | Chat, rate limiting, moderation | Phase 5 |
@@ -22,9 +24,9 @@ In one process that is one database transaction. Across services it needs sagas 
 We scale by running several copies of the monolith. The first pieces worth extracting would be the WebSocket gateway
 (limited by connections) and the AI workers (limited by a slow external API), because they scale differently.
 
-## Ball to screen (planned)
+## Ball to screen (built up to the commit; the rest is planned)
 
-    Simulator (one instance at a time, every <3 s)
+    Simulator (every instance asks 5 times a second; the database lets one bowl every 2.5 s)
       -> transaction: lock match row -> seq = last_seq + 1 -> insert ball -> update innings -> commit
       -> after commit: publish to Redis channel match:demo
       -> every backend instance receives it -> each connected session -> browser
@@ -55,13 +57,16 @@ Step 4 matters because Redis Pub/Sub is at-most-once. PostgreSQL is the source o
 | Spring's resource-server module for JWT | Maintained, reviewed verification code instead of a hand-written filter | More framework to understand |
 | HS256 (one shared secret) | One application both signs and verifies | With separate services, use RS256/ES256 so that verifiers cannot sign |
 | Role stored in the token | No database read per request | A role change takes effect when the token expires (2 h) |
+| Every instance runs the simulator; the match row lock and the last ball's time decide who bowls | No leader election, and a crashed instance is covered at once | A few cheap queries per second per instance |
+| Writes use JPA, reads use SQL (`MatchReader`) | Entities suit locking and updating; joins and totals suit SQL | Two styles to know |
+| Each ball stores the score after it | A client is exact after any single ball, and duplicates are harmless | A few extra bytes per row |
 | React + Vite, not Next.js (planned) | A live, logged-in screen gains little from server rendering | Weaker SEO |
-| Demo innings numbers never reset (planned) | Sequence and prediction keys stay unique while the match loops | The UI must turn innings 7 into "game 4, first innings" |
+| Demo innings numbers never reset | Sequence and prediction keys stay unique while the match loops | The UI must turn innings 7 into "game 4, first innings" |
 
 ## Main risks
 
 1. The replay/live race above.
-2. Two backend instances both running the simulator; needs a single-owner lock.
+2. Two backend instances both running the simulator. **Solved:** see `SimulatorService.bowlIfDue`.
 3. A prediction arriving in the same instant that its over starts; both must take the match row lock.
 4. Slow WebSocket clients filling server memory; needs bounded buffers and disconnection.
 5. An LLM inventing statistics; it only ever phrases values that SQL already computed.
@@ -69,7 +74,7 @@ Step 4 matters because Redis Pub/Sub is at-most-once. PostgreSQL is the source o
 ## Roadmap
 
 1. Foundation, schema, authentication **(done)**
-2. Scoring engine, ingestion, simulator, match and replay endpoints
+2. Scoring engine, ingestion, simulator, match and replay endpoints **(done)**
 3. WebSocket, reconnect, Redis fan-out across two instances
 4. Predictions and leaderboard
 5. Chat, rate limiting, moderation

@@ -4,7 +4,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -17,7 +19,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest(properties = {
         "krikbuzz.jwt.secret=" + IntegrationTest.JWT_SECRET,
         "krikbuzz.admin.email=" + IntegrationTest.ADMIN_EMAIL,
-        "krikbuzz.admin.password=" + IntegrationTest.ADMIN_PASSWORD
+        "krikbuzz.admin.password=" + IntegrationTest.ADMIN_PASSWORD,
+        "krikbuzz.simulator.enabled=false" // tests decide when balls are bowled
 })
 @AutoConfigureMockMvc
 public abstract class IntegrationTest {
@@ -56,5 +59,10 @@ public abstract class IntegrationTest {
         }
         jdbc.execute("TRUNCATE users, matches, players, innings, balls, ai_commentaries, match_events, "
                 + "predictions, prediction_results, chat_messages RESTART IDENTITY CASCADE");
+    }
+
+    /** Loads the real demo match, using the same script as production. */
+    protected void seedDemoMatch() {
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V5__demo_match.sql")).execute(jdbc.getDataSource());
     }
 }

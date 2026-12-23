@@ -18,12 +18,12 @@ class SchemaConstraintsIT extends IntegrationTest {
         for (String match : new String[] {"m1", "m2"}) {
             jdbc.update("INSERT INTO matches (id, title, venue, team_a, team_b, overs_per_innings, status, simulated) "
                     + "VALUES (?, 'T', 'V', 'A', 'B', 20, 'LIVE', true)", match);
-            jdbc.update("INSERT INTO innings (match_id, innings_number, batting_team, bowling_team, status) "
-                    + "VALUES (?, 1, 'A', 'B', 'LIVE')", match);
         }
         // ids 1-3 belong to m1 and id 4 to m2
         for (int i = 1; i <= 3; i++) player("m1", i);
         player("m2", 1);
+        jdbc.update("INSERT INTO innings (match_id, innings_number, batting_team, bowling_team, status, striker_id, "
+                + "non_striker_id) VALUES ('m1', 1, 'A', 'B', 'LIVE', 1, 2)");
     }
 
     private void player(String match, int order) {
@@ -34,7 +34,8 @@ class SchemaConstraintsIT extends IntegrationTest {
     private void ball(long seq, UUID event, String type, int bat, int wide, int noBall, String dismissal, long striker) {
         jdbc.update("INSERT INTO balls (match_id, innings_number, seq, source_event_id, over_number, ball_number, "
                         + "delivery_type, batter_runs, wide_runs, no_ball_runs, striker_id, non_striker_id, bowler_id, "
-                        + "dismissal_type, dismissed_player_id) VALUES ('m1', 1, ?, ?, 1, 1, ?, ?, ?, ?, ?, 2, 3, ?, ?)",
+                        + "dismissal_type, dismissed_player_id, score_runs, score_wickets, score_legal_balls) "
+                        + "VALUES ('m1', 1, ?, ?, 1, 1, ?, ?, ?, ?, ?, 2, 3, ?, ?, 0, 0, 0)",
                 seq, event, type, bat, wide, noBall, striker, dismissal, dismissal == null ? null : striker);
     }
 

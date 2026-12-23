@@ -45,3 +45,56 @@ A JWT is **signed, not encrypted**. Anyone can read it, so nothing secret goes i
 
 Without looking, write `createUser` and `login` from an empty class, then compare. The two things most people miss are the
 duplicate-email race and the password check for unknown emails.
+
+## Phase 2: the match engine
+
+### Five words that sound alike
+
+| Term | Meaning | Example |
+|---|---|---|
+| Ball event | Anything the bowler delivers. One row in `balls`. | A wide is one |
+| Legal delivery | A ball event that counts towards the over. Not a wide or no-ball. | Six make an over |
+| Sequence number | The event's position in the whole match. Always +1, never reused. | Used for replay |
+| Over | Six legal deliveries, however many events that takes. | An over with two wides has 8 events |
+| Match state | The result of applying every event so far: score, batters, innings. | 38/1 after 4.1 overs |
+
+Over and ball cannot identify an event, because a wide and the ball after it are both "4.2". That is why `seq` exists.
+
+### Read the code in this order
+
+1. `Delivery`: what can happen on a ball. The constructor refuses impossible ones.
+2. `Score.plus` and `Crease.after`: the rules, as pure functions. Read them beside `ScoringTest`.
+3. `BallIngestionService.ingest`: the lock and the transaction. This is the most important method in the phase.
+4. `SimulatorService.bowlIfDue`: how several servers bowl only one ball.
+5. `MatchReader.balls`: the replay query.
+
+### Why the scoreboard can be trusted
+
+- One method writes balls, and it writes the score in the same transaction.
+- The rules are pure functions, tested without a database.
+- The database refuses impossible balls even if the code has a bug.
+- `MatchEngineIT` recomputes every total from 900 raw balls.
+
+To see the lock matter, remove `@Lock` from `MatchRepository.lockById` and run the tests. Three race tests fail.
+
+### Why `bowlIfDue` uses two statements
+
+A single "lock the row if the last ball is old enough" query reads its snapshot first and then gets the lock. In between,
+another server may have bowled, and the snapshot does not show it. Locking first and asking second gives the question a
+fresh snapshot. This relies on READ COMMITTED, the PostgreSQL default.
+
+### Cost
+
+`ingest` does constant work per ball: a few indexed lookups and two lists of 11 players. Replay costs one index search plus the
+number of balls returned, however long the match is.
+
+### Simplifications
+
+- No free hit after a no-ball, and no penalty runs.
+- After a run out, the new batter takes the place of the one who is out; the exact end is not modelled.
+- Batters come in by batting order, and five bowlers take turns.
+
+### Rebuild it yourself
+
+Write `Score.plus`, `nextBall` and `overs` from an empty record. Then write down, without looking, the five steps of
+`ingest` in order, and say what breaks if you swap the first two.

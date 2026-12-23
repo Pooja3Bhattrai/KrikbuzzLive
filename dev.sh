@@ -41,6 +41,10 @@ case "${1:-}" in
   db-start) db_start ;;
   db-stop)  "$PGBIN/pg_ctl" -D "$PGDATA" -w stop ;;
   run)      db_start; cd "$ROOT/backend"; exec ./mvnw -q spring-boot:run ;;
-  test)     db_start; export TEST_DB_URL="jdbc:postgresql://localhost:$PGPORT/krikbuzz_test"; cd "$ROOT/backend"; exec ./mvnw verify ;;
+  test)     db_start
+            # Recreated every time, so migrations are tested from an empty database.
+            PGPASSWORD="$DB_PASSWORD" "$PGBIN/dropdb" -h localhost -p $PGPORT -U "$DB_USER" krikbuzz_test
+            PGPASSWORD="$DB_PASSWORD" "$PGBIN/createdb" -h localhost -p $PGPORT -U "$DB_USER" krikbuzz_test
+            export TEST_DB_URL="jdbc:postgresql://localhost:$PGPORT/krikbuzz_test"; cd "$ROOT/backend"; exec ./mvnw verify ;;
   *) echo "Usage: ./dev.sh setup | db-start | db-stop | run | test"; exit 1 ;;
 esac

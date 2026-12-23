@@ -82,8 +82,9 @@ class AuthApiIT extends IntegrationTest {
         mvc.perform(post("/api/matches/demo/simulate")).andExpect(status().isUnauthorized());
         adminBootstrap.run(null);
         String admin = token(login(ADMIN_EMAIL, ADMIN_PASSWORD).andExpect(status().isOk()));
-        // The endpoint arrives in Phase 2; what matters here is that authorization let the admin through.
-        assertThat(simulateStatus(admin)).isNotIn(401, 403);
+        assertThat(simulateStatus(admin)).isEqualTo(404); // allowed in, but there is no such match in this test
+        seedDemoMatch();
+        assertThat(simulateStatus(admin)).isEqualTo(200);
     }
 
     @Test

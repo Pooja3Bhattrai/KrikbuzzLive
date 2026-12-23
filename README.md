@@ -2,8 +2,8 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and grounded AI answers.
 
-**Status: Phase 1 of 8.** Accounts, roles, the database schema and health checks work. There is no match,
-WebSocket or UI yet. See the roadmap in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status: Phase 2 of 8.** Accounts and roles work, and the `demo` match plays itself: a ball about every 2.5 seconds,
+scored, stored and readable over REST. There is no WebSocket or UI yet. See the roadmap in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Run it (Linux, without Docker)
 
@@ -15,6 +15,7 @@ You need the PostgreSQL server binaries (`apt install postgresql`), `openssl`, a
     ./dev.sh db-stop    # stops that private PostgreSQL
 
 - Health: http://localhost:8080/api/health
+- Live score: http://localhost:8080/api/matches/demo
 - API explorer: http://localhost:8080/swagger-ui.html
 - The admin's email and password are in your `.env`.
 

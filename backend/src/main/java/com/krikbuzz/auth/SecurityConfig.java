@@ -39,6 +39,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Listed one by one, so a later personal endpoint under /api/matches is not public by accident.
+                        .requestMatchers(HttpMethod.GET, "/api/matches", "/api/matches/*", "/api/matches/*/balls").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .anyRequest().authenticated()) // secure by default: new endpoints start out protected
                 .oauth2ResourceServer(o -> o

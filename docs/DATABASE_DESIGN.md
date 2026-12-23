@@ -1,8 +1,8 @@
 # Database design
 
 PostgreSQL. Flyway applies `backend/src/main/resources/db/migration` in version order at startup, once each, and records
-them in `flyway_schema_history`. Never edit an applied migration; add a new one. Phase 1 code uses only `users`; the other
-tables exist and their constraints are tested, but nothing writes to them yet.
+them in `flyway_schema_history`. Never edit an applied migration; add a new one. `users`, `matches`, `players`,
+`innings` and `balls` are in use. The other tables exist, but nothing writes to them yet.
 
 ```mermaid
 erDiagram
@@ -48,6 +48,21 @@ erDiagram
 | `total_runs` always equals its parts | Generated columns |
 
 Application checks give friendly errors. Constraints are what hold when two requests race.
+
+## One ball, one transaction
+
+`BallIngestionService.ingest` does all of this or none of it:
+
+1. `SELECT ... FROM matches WHERE id = ? FOR UPDATE`. Other writers of this match now wait.
+2. If `source_event_id` is already stored, return that ball and stop.
+3. Insert the ball with `seq = last_seq + 1`.
+4. Update the innings totals and the batters at the crease, and `matches.last_seq`.
+5. If the innings is over, close it and open the next one.
+
+A rollback also undoes `last_seq`, so there are no holes. Different matches lock different rows and do not wait for
+each other. Readers never wait: PostgreSQL shows them the last committed version (MVCC).
+
+`innings` totals can always be recomputed from `balls`; `MatchEngineIT` bowls 900 balls and checks that they agree.
 
 ## Indexes and the queries they serve
 
