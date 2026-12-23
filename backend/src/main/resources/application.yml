@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: krikbuzz-live
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 3000
+  jpa:
+    open-in-view: false            # do not hold a DB connection while JSON is being written
+    hibernate:
+      ddl-auto: validate           # Flyway owns the schema; Hibernate only checks that it matches
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+logging:
+  level:
+    # Logs constraint violations with the offending values, such as a user's email. Expected ones become a 409;
+    # unexpected ones are still logged, with a stack trace, by GlobalExceptionHandler.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
+  structured:
+    format:
+      console: ${LOG_FORMAT:ecs}   # one JSON object per line
+
+krikbuzz:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: krikbuzz-live
+    ttl: ${JWT_TTL:2h}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

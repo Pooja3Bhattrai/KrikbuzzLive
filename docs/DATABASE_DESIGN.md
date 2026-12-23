@@ -1,0 +1,70 @@
+# Database design
+
+PostgreSQL. Flyway applies `backend/src/main/resources/db/migration` in version order at startup, once each, and records
+them in `flyway_schema_history`. Never edit an applied migration; add a new one. Phase 1 code uses only `users`; the other
+tables exist and their constraints are tested, but nothing writes to them yet.
+
+```mermaid
+erDiagram
+    users ||--o{ predictions : makes
+    users ||--o{ chat_messages : writes
+    matches ||--o{ innings : has
+    matches ||--o{ players : fields
+    matches ||--o{ match_events : logs
+    matches ||--o{ predictions : receives
+    matches ||--o{ chat_messages : hosts
+    innings ||--o{ balls : contains
+    players ||--o{ balls : "bats, bowls, is out"
+    balls ||--o| ai_commentaries : "described by"
+    predictions ||--o| prediction_results : "scored as"
+```
+
+## Why each table exists
+
+| Table | Purpose |
+|---|---|
+| `users` | Accounts. Email is unique and stored in lower case. |
+| `matches` | One row per match. Also hands out sequence numbers (`last_seq`). |
+| `players` | Batters and bowlers per match, so "top scorer" is a query and not a guess. |
+| `innings` | Running totals, so showing the score does not mean adding up every ball. |
+| `balls` | The permanent record of every delivery, and the source of truth. |
+| `ai_commentaries` | Separate because it arrives later and may be retried. |
+| `match_events` | Non-delivery events, such as the end of an innings. |
+| `predictions` | What a fan guessed. |
+| `prediction_results` | What it scored. Separate, so a guess is never modified afterwards. |
+| `chat_messages` | Approved messages only. |
+
+## Guarantees made by the database
+
+| Rule | Mechanism |
+|---|---|
+| A ball sequence is unique within its match | `uq_balls_seq (match_id, seq)` |
+| A retried ball is not scored twice | `uq_balls_source_event` |
+| One account per email, even with simultaneous signups | `uq_users_email` |
+| One prediction per fan per over | `uq_predictions_fan_over` |
+| A prediction is scored once; a ball has one commentary | Shared primary keys |
+| No runs off the bat on a wide; nobody is bowled off a no-ball | `CHECK` constraints on `balls` |
+| A player from another match cannot appear | Composite foreign key `(match_id, player_id)` |
+| `total_runs` always equals its parts | Generated columns |
+
+Application checks give friendly errors. Constraints are what hold when two requests race.
+
+## Indexes and the queries they serve
+
+| Index | Query |
+|---|---|
+| `uq_balls_seq` | Replay: `WHERE match_id = ? AND seq > ? ORDER BY seq` |
+| `ix_balls_innings_over` | Runs in an over; innings statistics |
+| `ix_balls_commentary_pending` (partial) | Balls still waiting for commentary |
+| `uq_predictions_fan_over` | Duplicate check, and all predictions for an over (hence `user_id` last) |
+| `ix_predictions_user` | A fan's own predictions |
+| `ix_chat_match_recent` | Latest messages in a room |
+
+Every index makes inserts slower, so there is none without a query that needs it.
+
+## Growth to millions of balls
+
+A demo ball every 3 seconds is about 28,800 rows a day, or 10.5 million a year. Replay stays cheap because it is an index
+range scan that touches only the missed rows. When the table outgrows memory, partition `balls` by `match_id` and move
+finished matches to cheaper storage. Note that PostgreSQL requires unique constraints on a partitioned table to include the
+partition key, so `uq_balls_source_event` would become `(match_id, source_event_id)`, and the primary key would change too.

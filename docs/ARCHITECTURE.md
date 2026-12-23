@@ -1,0 +1,78 @@
+# Architecture
+
+Sections marked **(planned)** are design, not code.
+
+## Shape: a modular monolith
+
+One Spring Boot application, split into packages by feature. Each feature owns its controller, service and tables.
+
+| Package | Responsibility | Status |
+|---|---|---|
+| `common` | Error format, health, shared configuration | Built |
+| `user` | Accounts and profile | Built |
+| `auth` | Signup, login, tokens, access rules, first admin | Built |
+| `match` | Matches, scoring engine, ball ingestion, simulator | Phase 2 |
+| `realtime` | WebSocket sessions, replay, Redis fan-out | Phase 3 |
+| `prediction` | Predictions, locking, scoring, leaderboard | Phase 4 |
+| `chat` | Chat, rate limiting, moderation | Phase 5 |
+| `ai` | Provider abstraction, commentary, Ask the Match, summaries | Phase 6 |
+
+**Why not microservices?** Storing a ball, updating the score and locking an over must succeed or fail together.
+In one process that is one database transaction. Across services it needs sagas and has windows of inconsistency.
+We scale by running several copies of the monolith. The first pieces worth extracting would be the WebSocket gateway
+(limited by connections) and the AI workers (limited by a slow external API), because they scale differently.
+
+## Ball to screen (planned)
+
+    Simulator (one instance at a time, every <3 s)
+      -> transaction: lock match row -> seq = last_seq + 1 -> insert ball -> update innings -> commit
+      -> after commit: publish to Redis channel match:demo
+      -> every backend instance receives it -> each connected session -> browser
+      -> separately: commentary worker picks up PENDING balls -> AI or fallback -> store -> broadcast
+
+- **Publish after commit.** Publishing earlier could show fans a ball that then rolls back.
+- **Sequence under a row lock.** A PostgreSQL `SEQUENCE` hands out numbers before commit, so 102 could become visible
+  before 101 and a reader asking for "everything after 100" could skip 101 for good. With the match row locked,
+  commit order equals sequence order.
+- **AI is outside the path.** A slow provider delays commentary, never the score.
+
+## Reconnect without gaps (planned)
+
+The naive "query history, then subscribe" loses any ball that lands between the two steps. Instead, per session:
+
+1. Subscribe first, and hold live balls in a buffer.
+2. Query balls with `seq > since` and send them in order, tracking `lastSent`.
+3. Drain the buffer, skipping anything with `seq <= lastSent`, and switch to live under the same lock.
+4. From then on, if a live ball is not `lastSent + 1`, fetch the gap from PostgreSQL first.
+
+Step 4 matters because Redis Pub/Sub is at-most-once. PostgreSQL is the source of truth; Redis only says "look now".
+
+## Decisions
+
+| Decision | Reason | Cost |
+|---|---|---|
+| Spring Boot 3.5.16 | The brief asks for 3.x and this is its latest release | Free support for 3.5 ended on 2026-06-30; a real product should plan for 4.x |
+| Spring's resource-server module for JWT | Maintained, reviewed verification code instead of a hand-written filter | More framework to understand |
+| HS256 (one shared secret) | One application both signs and verifies | With separate services, use RS256/ES256 so that verifiers cannot sign |
+| Role stored in the token | No database read per request | A role change takes effect when the token expires (2 h) |
+| React + Vite, not Next.js (planned) | A live, logged-in screen gains little from server rendering | Weaker SEO |
+| Demo innings numbers never reset (planned) | Sequence and prediction keys stay unique while the match loops | The UI must turn innings 7 into "game 4, first innings" |
+
+## Main risks
+
+1. The replay/live race above.
+2. Two backend instances both running the simulator; needs a single-owner lock.
+3. A prediction arriving in the same instant that its over starts; both must take the match row lock.
+4. Slow WebSocket clients filling server memory; needs bounded buffers and disconnection.
+5. An LLM inventing statistics; it only ever phrases values that SQL already computed.
+
+## Roadmap
+
+1. Foundation, schema, authentication **(done)**
+2. Scoring engine, ingestion, simulator, match and replay endpoints
+3. WebSocket, reconnect, Redis fan-out across two instances
+4. Predictions and leaderboard
+5. Chat, rate limiting, moderation
+6. AI commentary, Ask the Match, innings summary
+7. Frontend
+8. Docker Compose, end-to-end and load tests, scalability report
