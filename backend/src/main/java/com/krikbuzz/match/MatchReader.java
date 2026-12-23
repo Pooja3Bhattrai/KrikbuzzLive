@@ -13,6 +13,7 @@ import com.krikbuzz.match.scoring.Score;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -114,6 +115,11 @@ public class MatchReader {
                 .query(MatchReader::ball).list();
         boolean hasMore = page.size() > limit;
         return new BallsView(hasMore ? page.subList(0, limit) : page, hasMore);
+    }
+
+    /** The newest committed sequence number, or empty if there is no such match. */
+    public Optional<Long> lastSeq(String matchId) {
+        return jdbc.sql("SELECT last_seq FROM matches WHERE id = :id").param("id", matchId).query(Long.class).optional();
     }
 
     private void requireMatch(String matchId) {

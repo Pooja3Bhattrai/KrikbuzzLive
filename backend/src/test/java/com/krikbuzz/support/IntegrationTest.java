@@ -1,22 +1,25 @@
 package com.krikbuzz.support;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
- * Full application against real PostgreSQL. Uses TEST_DB_URL when set (./dev.sh test does this),
- * otherwise starts a throwaway container, which needs Docker. Every table is emptied before each test.
+ * Full application against real PostgreSQL and Redis. Uses TEST_DB_URL and TEST_REDIS_PORT when set (./dev.sh test
+ * sets both), otherwise starts throwaway containers, which need Docker. Every table is emptied before each test.
  */
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "krikbuzz.jwt.secret=" + IntegrationTest.JWT_SECRET,
         "krikbuzz.admin.email=" + IntegrationTest.ADMIN_EMAIL,
         "krikbuzz.admin.password=" + IntegrationTest.ADMIN_PASSWORD,
@@ -29,6 +32,7 @@ public abstract class IntegrationTest {
     protected static final String ADMIN_PASSWORD = "test-only-admin-password";
 
     private static PostgreSQLContainer<?> container;
+    private static GenericContainer<?> redisContainer;
 
     @Autowired protected MockMvc mvc;
     @Autowired protected JdbcTemplate jdbc;
@@ -51,6 +55,21 @@ public abstract class IntegrationTest {
         registry.add("spring.datasource.password", container::getPassword);
     }
 
+    @DynamicPropertySource
+    static void redis(DynamicPropertyRegistry registry) {
+        String port = System.getenv("TEST_REDIS_PORT");
+        if (port != null) {
+            registry.add("spring.data.redis.port", () -> port);
+            return;
+        }
+        if (redisContainer == null) {
+            redisContainer = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379);
+            redisContainer.start();
+        }
+        registry.add("spring.data.redis.host", redisContainer::getHost);
+        registry.add("spring.data.redis.port", () -> redisContainer.getMappedPort(6379));
+    }
+
     @BeforeEach
     void emptyDatabase() {
         String database = jdbc.queryForObject("SELECT current_database()", String.class);
@@ -63,6 +82,16 @@ public abstract class IntegrationTest {
 
     /** Loads the real demo match, using the same script as production. */
     protected void seedDemoMatch() {
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V5__demo_match.sql")).execute(jdbc.getDataSource());
+        seedMatch("demo");
+    }
+
+    /** The demo match under another id. Feeds stay in memory between tests, so WebSocket tests need fresh ids. */
+    protected void seedMatch(String id) {
+        try {
+            String script = new ClassPathResource("db/migration/V5__demo_match.sql").getContentAsString(StandardCharsets.UTF_8);
+            jdbc.execute(script.replace("'demo'", "'" + id + "'"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 }

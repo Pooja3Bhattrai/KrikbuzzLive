@@ -12,4 +12,7 @@
 | `ADMIN_EMAIL belongs to a non-admin account` | That address was registered through signup. Use a different one. |
 | The demo match has stopped | Look for `Simulator cannot bowl` in the log; the cause follows it. Check that `SIMULATOR_ENABLED` is not `false`. |
 | `Schema-validation: missing column` | An entity field and its column name differ. `teamA` maps to `teama`, not `team_a`; add `@Column(name = ...)`. |
+| `Redis unavailable; other instances fall back to polling` | Balls still arrive, up to about 1 s late. Run `./dev.sh redis-start`. |
+| WebSocket refused with 403 | The page's origin is not in `WS_ALLOWED_ORIGINS`. |
+| WebSocket closes with 1013 | The server could not read missed balls from PostgreSQL. Reconnect with `since`. |
 | First build seems stuck | It is downloading dependencies. It took 10 minutes here; later runs took about 20 seconds. |

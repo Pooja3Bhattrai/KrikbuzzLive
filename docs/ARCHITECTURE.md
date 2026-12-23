@@ -14,7 +14,7 @@ One Spring Boot application, split into packages by feature. Each feature owns i
 | `match` | Matches, ball ingestion, reads | Built |
 | `match.scoring` | Cricket rules as pure Java: no Spring, database or clock | Built |
 | `match.simulator` | Generates balls for simulated matches | Built |
-| `realtime` | WebSocket sessions, replay, Redis fan-out | Phase 3 |
+| `realtime` | WebSocket connections, replay, Redis signals | Built |
 | `prediction` | Predictions, locking, scoring, leaderboard | Phase 4 |
 | `chat` | Chat, rate limiting, moderation | Phase 5 |
 | `ai` | Provider abstraction, commentary, Ask the Match, summaries | Phase 6 |
@@ -24,30 +24,20 @@ In one process that is one database transaction. Across services it needs sagas 
 We scale by running several copies of the monolith. The first pieces worth extracting would be the WebSocket gateway
 (limited by connections) and the AI workers (limited by a slow external API), because they scale differently.
 
-## Ball to screen (built up to the commit; the rest is planned)
+## Ball to screen
 
     Simulator (every instance asks 5 times a second; the database lets one bowl every 2.5 s)
       -> transaction: lock match row -> seq = last_seq + 1 -> insert ball -> update innings -> commit
-      -> after commit: publish to Redis channel match:demo
-      -> every backend instance receives it -> each connected session -> browser
-      -> separately: commentary worker picks up PENDING balls -> AI or fallback -> store -> broadcast
+      -> after commit: signal this instance's feed, and the other instances through Redis
+      -> each instance reads the new ball from PostgreSQL once -> every connection sends it
+      -> (planned) commentary worker picks up PENDING balls -> AI or fallback -> store -> broadcast
 
-- **Publish after commit.** Publishing earlier could show fans a ball that then rolls back.
-- **Sequence under a row lock.** A PostgreSQL `SEQUENCE` hands out numbers before commit, so 102 could become visible
-  before 101 and a reader asking for "everything after 100" could skip 101 for good. With the match row locked,
-  commit order equals sequence order.
-- **AI is outside the path.** A slow provider delays commentary, never the score.
+- **Signal after commit.** Signalling earlier could show fans a ball that then rolls back.
+- **Sequence under a row lock.** Commit order equals sequence order, and there are no holes.
+- **Redis carries hints, not balls.** PostgreSQL is the source of truth, so losing a Redis message only costs time.
+- **AI is outside the path.** A slow provider will delay commentary, never the score.
 
-## Reconnect without gaps (planned)
-
-The naive "query history, then subscribe" loses any ball that lands between the two steps. Instead, per session:
-
-1. Subscribe first, and hold live balls in a buffer.
-2. Query balls with `seq > since` and send them in order, tracking `lastSent`.
-3. Drain the buffer, skipping anything with `seq <= lastSent`, and switch to live under the same lock.
-4. From then on, if a live ball is not `lastSent + 1`, fetch the gap from PostgreSQL first.
-
-Step 4 matters because Redis Pub/Sub is at-most-once. PostgreSQL is the source of truth; Redis only says "look now".
+Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLOW.md).
 
 ## Decisions
 
@@ -60,22 +50,25 @@ Step 4 matters because Redis Pub/Sub is at-most-once. PostgreSQL is the source o
 | Every instance runs the simulator; the match row lock and the last ball's time decide who bowls | No leader election, and a crashed instance is covered at once | A few cheap queries per second per instance |
 | Writes use JPA, reads use SQL (`MatchReader`) | Entities suit locking and updating; joins and totals suit SQL | Two styles to know |
 | Each ball stores the score after it | A client is exact after any single ball, and duplicates are harmless | A few extra bytes per row |
+| One cursor per connection instead of "buffer live balls during replay" (the first plan) | No switch between replay and live, and no per-fan buffer | Fans more than 256 balls behind each read from PostgreSQL |
+| Raw WebSocket, not STOMP | The required URL and message format are plain JSON | We write our own heartbeat and replay |
+| One virtual thread per connection | Simple blocking code instead of async callbacks | On Java 21 a virtual thread can pin an OS thread inside `synchronized` |
 | React + Vite, not Next.js (planned) | A live, logged-in screen gains little from server rendering | Weaker SEO |
 | Demo innings numbers never reset | Sequence and prediction keys stay unique while the match loops | The UI must turn innings 7 into "game 4, first innings" |
 
 ## Main risks
 
-1. The replay/live race above.
+1. Losing balls between replay and live. **Solved:** see `FanConnection`.
 2. Two backend instances both running the simulator. **Solved:** see `SimulatorService.bowlIfDue`.
 3. A prediction arriving in the same instant that its over starts; both must take the match row lock.
-4. Slow WebSocket clients filling server memory; needs bounded buffers and disconnection.
+4. Slow WebSocket clients filling server memory. **Solved:** there is no per-client queue, and blocked sends time out.
 5. An LLM inventing statistics; it only ever phrases values that SQL already computed.
 
 ## Roadmap
 
 1. Foundation, schema, authentication **(done)**
 2. Scoring engine, ingestion, simulator, match and replay endpoints **(done)**
-3. WebSocket, reconnect, Redis fan-out across two instances
+3. WebSocket, reconnect, Redis fan-out across two instances **(done)**
 4. Predictions and leaderboard
 5. Chat, rate limiting, moderation
 6. AI commentary, Ask the Match, innings summary

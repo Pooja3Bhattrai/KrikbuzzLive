@@ -12,6 +12,8 @@ This lists what is implemented now. The live version is at `/swagger-ui.html`, a
 | `GET /api/matches/{id}` | Public | 200 `{match, batting, bowling}` for the current innings |
 | `GET /api/matches/{id}/balls?since=&limit=` | Public | 200 `{balls, hasMore}` |
 | `POST /api/matches/{id}/simulate?balls=` | ADMIN | 200 `{balls, hasMore}`: the balls just bowled |
+| `GET /ws?matchId=&since=` | Public | WebSocket upgrade; see [WEBSOCKET_FLOW.md](WEBSOCKET_FLOW.md) |
+| `GET /actuator/metrics/krikbuzz.ws.connections` | ADMIN | 200 open connections on that server |
 | `GET /api/me` | Signed in | 200 `{id, email, name, role}` |
 
 Send the token as `Authorization: Bearer <token>`. It is valid for 2 hours.

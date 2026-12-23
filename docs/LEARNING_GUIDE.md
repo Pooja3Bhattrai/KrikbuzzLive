@@ -98,3 +98,41 @@ number of balls returned, however long the match is.
 
 Write `Score.plus`, `nextBall` and `overs` from an empty record. Then write down, without looking, the five steps of
 `ingest` in order, and say what breaks if you swap the first two.
+
+## Phase 3: real time
+
+### Why not just ask every second?
+
+With 100,000 fans, polling once a second is 100,000 requests a second, and almost all of them answer "nothing new". A
+WebSocket starts as one HTTP request with `Upgrade: websocket`; the server answers `101 Switching Protocols`, and the same TCP
+connection then carries messages both ways until someone closes it.
+
+### Read the code in this order
+
+1. `FanConnection.run`: the whole idea in one loop. Send everything after my cursor, then wait.
+2. `MatchFeed.after` and `awaitAfter`: where balls come from, and how to wait without missing one.
+3. `BallSignals`: after commit, tell this server directly and the others through Redis.
+4. `MatchHandshake` and `MatchSocketHandler`: checking, starting and stopping connections.
+
+### The lost wake-up
+
+"No new ball? Then sleep." If a ball arrives between the check and the sleep, its wake-up call reaches nobody, and the thread
+sleeps beside a ball it should send. `awaitAfter` checks while holding the lock that the feed needs in order to wake it, so
+nothing can happen in between. Waiting releases the lock.
+
+### Words to know
+
+- **Backpressure:** what happens when a receiver is slower than the sender. Our slow fans fall behind in a shared log. The
+  risky alternative is a private queue per fan that grows until memory runs out.
+- **At most once / at least once:** Redis Pub/Sub delivers at most once. "Store first, then resend from the last seq" is at
+  least once, and ignoring old seqs on the client makes the result effectively exactly once.
+- **Virtual thread:** a very cheap Java thread, so one per connection is affordable.
+
+### A bug worth telling
+
+"Redis is optional" was true while running but not at startup: Spring starts the Redis listener during boot and aborts if it
+fails. Only stopping Redis and really starting a server showed it. `RedisDownIT` now guards against it.
+
+### Rebuild it yourself
+
+Write `awaitAfter` from memory with `ReentrantLock` and `Condition`. Then explain why it uses `while` and not `if`.

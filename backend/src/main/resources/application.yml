@@ -12,6 +12,15 @@ spring:
     open-in-view: false            # do not hold a DB connection while JSON is being written
     hibernate:
       ddl-auto: validate           # Flyway owns the schema; Hibernate only checks that it matches
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      password: ${REDIS_PASSWORD:}
+      timeout: 1s                  # fail fast: Redis is an accelerator here, not a dependency
+      connect-timeout: 1s
+      repositories:
+        enabled: false
   threads:
     virtual:
       enabled: true
@@ -27,7 +36,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics    # metrics are ADMIN only, see SecurityConfig
   endpoint:
     health:
       probes:
@@ -53,6 +62,13 @@ krikbuzz:
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+  realtime:
+    ping-interval: 20s
+    pong-timeout: 50s              # no pong for this long means the fan is gone
+    heartbeat-interval: 10s        # visible message when nothing else is sent, so browsers can notice a dead link
+    send-timeout: 10s              # a client that accepts no bytes for this long is disconnected
+    poll-interval: 1s              # how late a ball can be when its Redis signal is lost
+    allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:*}
   simulator:
     enabled: ${SIMULATOR_ENABLED:true}
     interval: ${SIMULATOR_INTERVAL:2500ms}

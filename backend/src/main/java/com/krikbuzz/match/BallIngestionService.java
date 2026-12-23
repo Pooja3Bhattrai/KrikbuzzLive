@@ -7,6 +7,7 @@ import com.krikbuzz.match.scoring.Score;
 import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,14 +20,16 @@ public class BallIngestionService {
     private final PlayerRepository players;
     private final BallRepository balls;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public BallIngestionService(MatchRepository matches, InningsRepository inningsRepository, PlayerRepository players,
-                                BallRepository balls, Clock clock) {
+                                BallRepository balls, Clock clock, ApplicationEventPublisher events) {
         this.matches = matches;
         this.inningsRepository = inningsRepository;
         this.players = players;
         this.balls = balls;
         this.clock = clock;
+        this.events = events;
     }
 
     /**
@@ -66,6 +69,7 @@ public class BallIngestionService {
         if (after.inningsOver(match.getOversPerInnings(), innings.getTarget())) {
             finishInnings(match, innings, bowling);
         }
+        events.publishEvent(new BallRecorded(matchId, ball.getSeq())); // listeners run only after commit
         return ball.getSeq(); // match and innings are managed entities: Hibernate writes their changes at commit
     }
 
