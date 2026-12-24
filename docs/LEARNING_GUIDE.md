@@ -181,3 +181,32 @@ makes it start sooner.
 ### Rebuild it yourself
 
 Write `submit` from memory. Then move the lock below the check and describe, step by step, a sequence of events that breaks it.
+
+## The website
+
+### Read the code in this order
+
+1. `lib/feed.ts`: the live connection. Plain TypeScript, no React.
+2. `lib/cricket.ts`: `applyBall` turns the old scorecard and one ball into the new scorecard.
+3. `lib/useMatch.ts`: joins the two. Load over REST first, then follow over WebSocket.
+4. `pages/MatchPage.tsx`: decides where things go. It contains no cricket and no networking.
+5. `e2e/site.spec.ts`: a real browser loses its connection and must still show every ball once.
+
+### Snapshot, then stream
+
+The page first asks "what is the score now?" (REST), then says "tell me everything after ball 412" (WebSocket with `since=412`).
+Balls bowled between the two requests are not lost, because the server replays everything after 412.
+
+### Three ways a connection dies
+
+| What happens | How the browser finds out | What we do |
+|---|---|---|
+| The server closes it | `onclose` | Reconnect, waiting longer after each failure |
+| The device goes offline | The `offline` event | Say so; reconnect at once on `online` |
+| Nothing arrives, no error | 25 s of silence, though the server speaks at least every 10 s | Treat it as dead and reconnect |
+
+The waiting time has a random part. Without it, 50,000 fans dropped at the same moment would all return at the same moment.
+
+### Rebuild it yourself
+
+Write `MatchFeed.receive` from memory. Then remove the line that ignores old numbers and predict which test fails.

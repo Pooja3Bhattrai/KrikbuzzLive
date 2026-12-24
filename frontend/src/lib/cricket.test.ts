@@ -1,0 +1,74 @@
+import { describe as group, expect, it } from 'vitest';
+import type { Ball, Scorecard } from './api';
+import { applyBall, bucketOf, chip, describe, displayStatus, groupOvers, inningsLabel, nextOpenOver } from './cricket';
+
+const ball = (over: Omit<Partial<Ball>, 'score'> & { score?: Partial<Ball['score']> } = {}): Ball => ({
+  id: 1, matchId: 'demo', seq: 1, innings: 1, over: 1, ball: 1, deliveryType: 'LEGAL', legal: true, runs: 0, batterRuns: 0,
+  extras: 0, wicket: false, dismissalType: null, dismissedPlayer: null, batter: 'Asha', nonStriker: 'Ben', bowler: 'Cara',
+  battingTeam: 'A', commentary: null, commentaryStatus: 'PENDING', timestamp: '', ...over,
+  score: { runs: 0, wickets: 0, overs: '0.1', legalBalls: 1, runRate: 0, target: null, ...over.score },
+});
+const card: Scorecard = {
+  match: { id: 'demo', title: '', venue: '', teamA: 'A', teamB: 'B', oversPerInnings: 20, status: 'LIVE', simulated: true, lastSeq: 0,
+    innings: { number: 1, battingTeam: 'A', bowlingTeam: 'B', runs: 0, wickets: 0, overs: '0.0', legalBalls: 0, extras: 0, runRate: 0, target: null, status: 'LIVE' } },
+  batting: [], bowling: [],
+};
+
+group('applyBall', () => {
+  it('credits batter and bowler', () => {
+    const next = applyBall(card, ball({ runs: 4, batterRuns: 4, score: { runs: 4 } }))!;
+    expect(next.batting[0]).toMatchObject({ name: 'Asha', runs: 4, balls: 1, fours: 1, atCrease: true });
+    expect(next.bowling).toEqual([{ name: 'Cara', overs: '0.1', runs: 4, wickets: 0 }]);
+    expect(next.match.innings.runs).toBe(4);
+  });
+  it('a wide is not a ball faced but is charged to the bowler', () => {
+    const next = applyBall(card, ball({ deliveryType: 'WIDE', legal: false, runs: 1, extras: 1 }))!;
+    expect(next.batting[0]).toMatchObject({ runs: 0, balls: 0 });
+    expect(next.bowling[0]).toMatchObject({ overs: '0.0', runs: 1 });
+  });
+  it('byes are not charged and a run out is not the bowler\'s wicket', () => {
+    const next = applyBall(card, ball({ runs: 1, extras: 1, wicket: true, dismissalType: 'RUN_OUT', dismissedPlayer: 'Ben' }))!;
+    expect(next.bowling[0]).toMatchObject({ overs: '0.1', runs: 0, wickets: 0 });
+    expect(next.batting.find((b) => b.name === 'Ben')).toMatchObject({ out: true, atCrease: false });
+  });
+  it('ignores a ball the card already includes and asks for a new card in a new innings', () => {
+    const next = applyBall(card, ball({ seq: 5, runs: 1, batterRuns: 1 }))!;
+    expect(applyBall(next, ball({ seq: 5, runs: 1, batterRuns: 1 }))).toBe(next);
+    expect(applyBall(next, ball({ seq: 6, innings: 2 }))).toBeNull();
+  });
+});
+
+group('overs and predictions', () => {
+  it('groups balls into overs, newest first', () => {
+    const overs = groupOvers([ball({ runs: 1 }), ball({ seq: 2, runs: 4 }), ball({ seq: 3, over: 2, wicket: true }), ball({ seq: 4, innings: 2 })]);
+    expect(overs.map((o) => [o.innings, o.over, o.runs, o.wickets])).toEqual([[2, 1, 0, 0], [1, 2, 0, 1], [1, 1, 5, 0]]);
+  });
+  it('finds the next over that can be predicted', () => {
+    expect(nextOpenOver(ball({ over: 4 }), 20)).toEqual({ innings: 1, over: 5 });
+    expect(nextOpenOver(ball({ over: 20 }), 20)).toEqual({ innings: 2, over: 1 });
+    expect(nextOpenOver(ball({ over: 9, score: { wickets: 10 } }), 20)).toEqual({ innings: 2, over: 1 });
+    expect(nextOpenOver(ball({ innings: 2, over: 9, score: { runs: 151, target: 151 } }), 20)).toEqual({ innings: 3, over: 1 });
+  });
+  it('shows a prediction as locked once its over has a ball', () => {
+    const p = { id: 1, innings: 1, over: 5, bucket: '0-5', status: 'OPEN', actualRuns: null, points: null } as const;
+    expect(displayStatus(p, ball({ over: 4 }))).toBe('OPEN');
+    expect(displayStatus(p, ball({ over: 5 }))).toBe('LOCKED');
+  });
+  it('puts runs in the right bucket', () => {
+    expect([0, 5, 6, 10, 11, 30].map(bucketOf)).toEqual(['0-5', '0-5', '6-10', '6-10', '11+', '11+']);
+  });
+});
+
+group('words', () => {
+  it('describes each kind of ball', () => {
+    expect(describe(ball({ runs: 6, batterRuns: 6 }))).toBe('SIX!');
+    expect(describe(ball({ runs: 1, batterRuns: 1 }))).toBe('1 run');
+    expect(describe(ball({ wicket: true, dismissalType: 'LBW', dismissedPlayer: 'Asha' }))).toBe('OUT! Asha, LBW');
+    expect(describe(ball({ deliveryType: 'NO_BALL', legal: false, runs: 5, batterRuns: 4, extras: 1 }))).toBe('No-ball, and 4 runs off the bat');
+    expect(chip(ball({ deliveryType: 'WIDE', legal: false, runs: 5, extras: 5 }))).toEqual({ text: '5wd', kind: 'extra' });
+  });
+  it('names innings of the looping match', () => {
+    expect(inningsLabel(3)).toEqual({ game: 2, half: '1st innings' });
+    expect(inningsLabel(4)).toEqual({ game: 2, half: '2nd innings' });
+  });
+});

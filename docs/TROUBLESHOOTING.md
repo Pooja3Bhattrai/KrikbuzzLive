@@ -16,3 +16,7 @@
 | WebSocket refused with 403 | The page's origin is not in `WS_ALLOWED_ORIGINS`. |
 | WebSocket closes with 1013 | The server could not read missed balls from PostgreSQL. Reconnect with `since`. |
 | First build seems stuck | It is downloading dependencies. It took 10 minutes here; later runs took about 20 seconds. |
+| Nothing opens on http://localhost:5173 | The website is a second program. Run `./dev.sh web` and keep that terminal open. |
+| The website says the server is not responding properly | The API is not running. Run `./dev.sh run` in another terminal. |
+| `Port 5173 is already in use` | The website is already running. Open it, or stop the other one with Ctrl+C. |
+| `./dev.sh e2e` fails to start | Read `.tools/e2e.log`. Ports 8090, 5174 and 6390 must be free. |

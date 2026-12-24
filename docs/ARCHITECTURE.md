@@ -16,6 +16,7 @@ One Spring Boot application, split into packages by feature. Each feature owns i
 | `match.simulator` | Generates balls for simulated matches | Built |
 | `realtime` | WebSocket connections, replay, Redis signals | Built |
 | `prediction` | Predictions, scoring, leaderboard | Built |
+| `frontend/` | React website: home, match centre, predictions, leaderboard, accounts | Built |
 | `chat` | Chat, rate limiting, moderation | Phase 5 |
 | `ai` | Provider abstraction, commentary, Ask the Match, summaries | Phase 6 |
 
@@ -56,7 +57,9 @@ Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLO
 | The leaderboard is stored and updated per over, not summed on each request | Reads are frequent and an index serves them | Must change in the same transaction as the results |
 | Raw WebSocket, not STOMP | The required URL and message format are plain JSON | We write our own heartbeat and replay |
 | One virtual thread per connection | Simple blocking code instead of async callbacks | On Java 21 a virtual thread can pin an OS thread inside `synchronized` |
-| React + Vite, not Next.js (planned) | A live, logged-in screen gains little from server rendering | Weaker SEO |
+| React + Vite, not Next.js | A live, logged-in screen gains little from server rendering | Weaker SEO |
+| The browser updates the scoreboard from each ball (`applyBall`) instead of asking the server | One small message per ball, no request per fan per ball | A little arithmetic exists in two languages; a browser test compares the result with the server's |
+| The login token is kept in `localStorage` | Simple, survives a reload, and needs no CSRF protection | Injected script could read it. React escapes all text and the token lives 2 h; an `HttpOnly` cookie would be safer |
 | Demo innings numbers never reset | Sequence and prediction keys stay unique while the match loops | The UI must turn innings 7 into "game 4, first innings" |
 
 ## Main risks
@@ -73,6 +76,7 @@ Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLO
 2. Scoring engine, ingestion, simulator, match and replay endpoints **(done)**
 3. WebSocket, reconnect, Redis fan-out across two instances **(done)**
 4. Predictions and leaderboard **(done)**
+   Website **(done, brought forward from step 7; chat and AI screens come with their backends)**
 5. Chat, rate limiting, moderation
 6. AI commentary, Ask the Match, innings summary
 7. Frontend
