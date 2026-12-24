@@ -48,6 +48,13 @@ public class MatchFeeds {
         }
     }
 
+    void announce(String matchId, String json) {
+        MatchFeed feed = feeds.get(matchId);
+        if (feed != null) {
+            feed.announce(json);
+        }
+    }
+
     @PreDestroy
     void stop() {
         threads.shutdownNow();

@@ -70,13 +70,25 @@ class MatchFeedTest {
         table.lastSeq.set(1);
         feed.refresh();
         long start = System.nanoTime();
-        feed.awaitAfter(0, Duration.ofSeconds(10)); // ball 1 is already there
+        feed.awaitAfter(0, 0, Duration.ofSeconds(10)); // ball 1 is already there
         var ball2 = Thread.startVirtualThread(() -> {
             table.lastSeq.set(2);
             feed.refresh();
         });
-        feed.awaitAfter(1, Duration.ofSeconds(10));
+        feed.awaitAfter(1, 0, Duration.ofSeconds(10));
         ball2.join();
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void noticesReachWaitingFansOnceAndOldOnesAreDropped() throws Exception {
+        var announcer = Thread.startVirtualThread(() -> feed.announce("hello"));
+        feed.awaitAfter(0, 0, Duration.ofSeconds(10));
+        announcer.join();
+        assertThat(feed.noticesAfter(0)).containsExactly(new MatchFeed.Notice(1, "hello"));
+        assertThat(feed.noticesAfter(1)).isEmpty();
+        for (int i = 0; i < 100; i++) feed.announce("n" + i);
+        assertThat(feed.noticesAfter(0)).hasSize(MatchFeed.NOTICES_KEPT);
+        assertThat(feed.lastNotice()).isEqualTo(101);
     }
 }

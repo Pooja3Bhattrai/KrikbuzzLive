@@ -2,7 +2,7 @@
 
 PostgreSQL. Flyway applies `backend/src/main/resources/db/migration` in version order at startup, once each, and records
 them in `flyway_schema_history`. Never edit an applied migration; add a new one. `users`, `matches`, `players`,
-`innings` and `balls` are in use. The other tables exist, but nothing writes to them yet.
+`innings`, `balls`, `over_results`, `predictions`, `prediction_results` and `leaderboard` are in use. The other tables exist, but nothing writes to them yet.
 
 ```mermaid
 erDiagram
@@ -16,6 +16,9 @@ erDiagram
     innings ||--o{ balls : contains
     players ||--o{ balls : "bats, bowls, is out"
     balls ||--o| ai_commentaries : "described by"
+    innings ||--o{ over_results : "finishes"
+    matches ||--o{ leaderboard : ranks
+    users ||--o{ leaderboard : "appears on"
     predictions ||--o| prediction_results : "scored as"
 ```
 
@@ -32,6 +35,8 @@ erDiagram
 | `match_events` | Non-delivery events, such as the end of an innings. |
 | `predictions` | What a fan guessed. |
 | `prediction_results` | What it scored. Separate, so a guess is never modified afterwards. |
+| `over_results` | Runs per finished over, and the to-do list for scoring (`scored_at IS NULL`). |
+| `leaderboard` | Running totals per fan. Can be rebuilt from `prediction_results`. |
 | `chat_messages` | Approved messages only. |
 
 ## Guarantees made by the database
@@ -53,16 +58,32 @@ Application checks give friendly errors. Constraints are what hold when two requ
 
 `BallIngestionService.ingest` does all of this or none of it:
 
-1. `SELECT ... FROM matches WHERE id = ? FOR UPDATE`. Other writers of this match now wait.
+1. `SELECT ... FROM matches WHERE id = ? FOR NO KEY UPDATE`. Other writers of this match now wait.
 2. If `source_event_id` is already stored, return that ball and stop.
 3. Insert the ball with `seq = last_seq + 1`.
-4. Update the innings totals and the batters at the crease, and `matches.last_seq`.
+4. Update the innings totals and the batters at the crease, and `matches.last_seq`. If the over is finished, insert its
+   `over_results` row.
 5. If the innings is over, close it and open the next one.
 
 A rollback also undoes `last_seq`, so there are no holes. Different matches lock different rows and do not wait for
 each other. Readers never wait: PostgreSQL shows them the last committed version (MVCC).
 
 `innings` totals can always be recomputed from `balls`; `MatchEngineIT` bowls 900 balls and checks that they agree.
+
+## Locks
+
+| Lock | Taken by | Purpose |
+|---|---|---|
+| Match row, `FOR NO KEY UPDATE` | Ingestion | One ball at a time per match |
+| Over, advisory, exclusive | Ingestion, for the over being bowled | Closes predictions for that over |
+| Over, advisory, shared | Each prediction | Keeps the over from starting until the prediction is saved |
+| `over_results` row, `SKIP LOCKED` | Scorer | Each over is scored by one server |
+
+**Why `NO KEY`?** Inserting a prediction makes PostgreSQL take a light lock (`FOR KEY SHARE`) on the match row it refers to.
+Plain `FOR UPDATE` conflicts with that, so whenever fans were predicting, the simulator would have skipped its turn.
+
+**Lock order** is always match row, then over. Predictions take the over lock and then only the light match lock, which does not
+conflict with ingestion, so there is no cycle and no deadlock.
 
 ## Indexes and the queries they serve
 
@@ -73,6 +94,8 @@ each other. Readers never wait: PostgreSQL shows them the last committed version
 | `ix_balls_commentary_pending` (partial) | Balls still waiting for commentary |
 | `uq_predictions_fan_over` | Duplicate check, and all predictions for an over (hence `user_id` last) |
 | `ix_predictions_user` | A fan's own predictions |
+| `ix_leaderboard_rank` | A leaderboard page, already in order |
+| `ix_over_results_unscored` (partial) | The next over to score |
 | `ix_chat_match_recent` | Latest messages in a room |
 
 Every index makes inserts slower, so there is none without a query that needs it.

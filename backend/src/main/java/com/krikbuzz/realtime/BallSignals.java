@@ -58,7 +58,7 @@ public class BallSignals {
     }
 
     @Bean
-    RedisMessageListenerContainer ballSignalListener(RedisConnectionFactory connections) {
+    RedisMessageListenerContainer redisListener(RedisConnectionFactory connections, Announcements announcements) {
         var container = new RedisMessageListenerContainer() {
             @Override
             public boolean isAutoStartup() {
@@ -71,6 +71,7 @@ public class BallSignals {
             String channel = new String(message.getChannel(), StandardCharsets.UTF_8);
             feeds.signal(channel.substring(CHANNEL_PREFIX.length()));
         }, new PatternTopic(CHANNEL_PREFIX + "*"));
+        container.addMessageListener(announcements::received, new PatternTopic(Announcements.CHANNEL_PREFIX + "*"));
         return container;
     }
 

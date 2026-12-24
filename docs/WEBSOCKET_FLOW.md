@@ -8,6 +8,10 @@ Public, like the REST reads. `since` is the last `seq` the client already has. W
 |---|---|
 | `{"type":"ball","seq":124,"data":{...}}` | One ball. `data` is the same object as in `GET /api/matches/{id}/balls`. |
 | `{"type":"heartbeat","seq":124}` | Sent after 10 s without a ball. Silence for longer than that means the link is dead. |
+| `{"type":"leaderboard","innings":1,"over":5,"runs":8,"leaderboard":[...]}` | An over was scored. Has the top 10, and the runs from which a client can work out its own points. |
+
+Ball messages are replayed after a reconnect. Other messages are not: they go through Redis Pub/Sub at most once, and a
+client that was away reads the leaderboard over REST.
 
 A missing match gets HTTP 404 and bad parameters get 400, both before the connection is upgraded.
 

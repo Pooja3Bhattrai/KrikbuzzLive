@@ -69,6 +69,8 @@ krikbuzz:
     send-timeout: 10s              # a client that accepts no bytes for this long is disconnected
     poll-interval: 1s              # how late a ball can be when its Redis signal is lost
     allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:*}
+  predictions:
+    auto-score: ${PREDICTIONS_AUTO_SCORE:true}
   simulator:
     enabled: ${SIMULATOR_ENABLED:true}
     interval: ${SIMULATOR_INTERVAL:2500ms}

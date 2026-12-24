@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -23,7 +24,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
         "krikbuzz.jwt.secret=" + IntegrationTest.JWT_SECRET,
         "krikbuzz.admin.email=" + IntegrationTest.ADMIN_EMAIL,
         "krikbuzz.admin.password=" + IntegrationTest.ADMIN_PASSWORD,
-        "krikbuzz.simulator.enabled=false" // tests decide when balls are bowled
+        "krikbuzz.simulator.enabled=false", // tests decide when balls are bowled
+        "krikbuzz.predictions.auto-score=false", // and when overs are scored
+        "spring.datasource.hikari.connection-init-sql=SET lock_timeout = '10s'" // a lock bug fails a test, not freezes it
 })
 @AutoConfigureMockMvc
 public abstract class IntegrationTest {
@@ -76,8 +79,16 @@ public abstract class IntegrationTest {
         if (!database.contains("test")) {
             throw new IllegalStateException("Refusing to truncate a database not named *test*: " + database);
         }
-        jdbc.execute("TRUNCATE users, matches, players, innings, balls, ai_commentaries, match_events, "
-                + "predictions, prediction_results, chat_messages RESTART IDENTITY CASCADE");
+        String truncate = "TRUNCATE users, matches, players, innings, balls, ai_commentaries, match_events, predictions, "
+                + "prediction_results, over_results, leaderboard, chat_messages RESTART IDENTITY CASCADE";
+        for (int attempt = 1; ; attempt++) {
+            try {
+                jdbc.execute(truncate);
+                return;
+            } catch (PessimisticLockingFailureException e) { // deadlock with a feed that is still polling
+                if (attempt == 5) throw e;
+            }
+        }
     }
 
     /** Loads the real demo match, using the same script as production. */

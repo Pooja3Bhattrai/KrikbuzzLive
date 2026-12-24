@@ -136,3 +136,48 @@ fails. Only stopping Redis and really starting a server showed it. `RedisDownIT`
 ### Rebuild it yourself
 
 Write `awaitAfter` from memory with `ReentrantLock` and `Condition`. Then explain why it uses `while` and not `if`.
+
+## Phase 4: predictions and the leaderboard
+
+### Three races, three tools
+
+| Race | Tool | Where |
+|---|---|---|
+| The same fan submits twice at once | Unique constraint | `PredictionService.submit` |
+| A prediction arrives as the over starts | Shared and exclusive locks | `OverLock` |
+| Two servers score the same over | `FOR UPDATE SKIP LOCKED` | `PredictionScorer.scoreNext` |
+
+### Read the code in this order
+
+1. `Bucket`: the points rule. Small, pure and fully tested.
+2. `OverLock`: read its comment twice.
+3. `PredictionService.submit`: lock, look, insert. The order is the point.
+4. `BallIngestionService.finishOver`: records the finished over in the ball's own transaction.
+5. `PredictionScorer`, then `ScoringWorker`: what is done, and when.
+6. `LeaderboardService.rows`: ranks without counting every fan.
+
+### Check, then act
+
+"If the over has not started, save the prediction" is two steps, and the first ball can land between them. Checking twice only makes
+the gap smaller. The fix is to stop the answer from changing while you act on it: hold a lock from before the check until commit.
+
+A **shared** lock can be held by many at once and an **exclusive** lock by one alone. Think of a museum: many visitors can be inside
+together, but the cleaner waits until it is empty and then keeps the door shut.
+
+### The transactional outbox
+
+Scoring happens after the ball is saved, so what if the server dies in between? The to-do row (`over_results`) is saved in the same
+transaction as the ball. Either both exist or neither does, and any server can pick up the work later. The in-memory event only
+makes it start sooner.
+
+### Two problems worth telling in an interview
+
+1. **The hidden lock.** Saving a prediction lightly locks the match row through its foreign key, and our `FOR UPDATE` conflicted with
+   that. The demo would have slowed down only once many fans were predicting. `FOR NO KEY UPDATE` fixed it.
+2. **The slow last page.** The first leaderboard query counted the better fans for every row, including the rows that paging
+   skipped. It was correct and passed its tests, but with 200,000 fans page 5,000 did not finish within minutes. Now only the first
+   row needs a count.
+
+### Rebuild it yourself
+
+Write `submit` from memory. Then move the lock below the check and describe, step by step, a sequence of events that breaks it.

@@ -1,6 +1,7 @@
 package com.krikbuzz.realtime;
 
 import com.krikbuzz.realtime.MatchFeed.Frame;
+import com.krikbuzz.realtime.MatchFeed.Notice;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
@@ -25,6 +26,7 @@ class FanConnection implements Runnable {
     private final MatchFeed feed;
     private final RealtimeProperties properties;
     private long cursor;
+    private long noticeCursor;
     private long lastPing = System.nanoTime();
     private long lastText = System.nanoTime();
     private volatile long lastPong = System.nanoTime(); // written by the container's thread
@@ -34,6 +36,7 @@ class FanConnection implements Runnable {
         this.session = session;
         this.feed = feed;
         this.cursor = since;
+        this.noticeCursor = feed.lastNotice();
         this.properties = properties;
     }
 
@@ -51,12 +54,17 @@ class FanConnection implements Runnable {
                     sendText(frame.json());
                     cursor = frame.seq(); // moves only after a successful send
                 }
+                List<Notice> notices = feed.noticesAfter(noticeCursor);
+                for (Notice notice : notices) {
+                    sendText(notice.json());
+                    noticeCursor = notice.index();
+                }
                 if (!keepAlive()) {
                     close(CloseStatus.SESSION_NOT_RELIABLE);
                     return;
                 }
-                if (frames.isEmpty()) {
-                    feed.awaitAfter(cursor, properties.heartbeatInterval());
+                if (frames.isEmpty() && notices.isEmpty()) {
+                    feed.awaitAfter(cursor, noticeCursor, properties.heartbeatInterval());
                 }
             }
         } catch (InterruptedException e) {

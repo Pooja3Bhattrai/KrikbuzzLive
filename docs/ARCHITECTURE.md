@@ -15,7 +15,7 @@ One Spring Boot application, split into packages by feature. Each feature owns i
 | `match.scoring` | Cricket rules as pure Java: no Spring, database or clock | Built |
 | `match.simulator` | Generates balls for simulated matches | Built |
 | `realtime` | WebSocket connections, replay, Redis signals | Built |
-| `prediction` | Predictions, locking, scoring, leaderboard | Phase 4 |
+| `prediction` | Predictions, scoring, leaderboard | Built |
 | `chat` | Chat, rate limiting, moderation | Phase 5 |
 | `ai` | Provider abstraction, commentary, Ask the Match, summaries | Phase 6 |
 
@@ -51,6 +51,9 @@ Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLO
 | Writes use JPA, reads use SQL (`MatchReader`) | Entities suit locking and updating; joins and totals suit SQL | Two styles to know |
 | Each ball stores the score after it | A client is exact after any single ball, and duplicates are harmless | A few extra bytes per row |
 | One cursor per connection instead of "buffer live balls during replay" (the first plan) | No switch between replay and live, and no per-fan buffer | Fans more than 256 balls behind each read from PostgreSQL |
+| Predictions use a shared lock per over, not the match row | Fans do not wait for each other, or for balls in other overs | One more lock to understand |
+| Predictions are scored after the ball commits, from the `over_results` to-do list | Scoring 200,000 predictions does not delay the next ball | Points appear a moment after the over ends |
+| The leaderboard is stored and updated per over, not summed on each request | Reads are frequent and an index serves them | Must change in the same transaction as the results |
 | Raw WebSocket, not STOMP | The required URL and message format are plain JSON | We write our own heartbeat and replay |
 | One virtual thread per connection | Simple blocking code instead of async callbacks | On Java 21 a virtual thread can pin an OS thread inside `synchronized` |
 | React + Vite, not Next.js (planned) | A live, logged-in screen gains little from server rendering | Weaker SEO |
@@ -60,7 +63,7 @@ Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLO
 
 1. Losing balls between replay and live. **Solved:** see `FanConnection`.
 2. Two backend instances both running the simulator. **Solved:** see `SimulatorService.bowlIfDue`.
-3. A prediction arriving in the same instant that its over starts; both must take the match row lock.
+3. A prediction arriving in the same instant that its over starts. **Solved:** see `OverLock`.
 4. Slow WebSocket clients filling server memory. **Solved:** there is no per-client queue, and blocked sends time out.
 5. An LLM inventing statistics; it only ever phrases values that SQL already computed.
 
@@ -69,7 +72,7 @@ Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLO
 1. Foundation, schema, authentication **(done)**
 2. Scoring engine, ingestion, simulator, match and replay endpoints **(done)**
 3. WebSocket, reconnect, Redis fan-out across two instances **(done)**
-4. Predictions and leaderboard
+4. Predictions and leaderboard **(done)**
 5. Chat, rate limiting, moderation
 6. AI commentary, Ask the Match, innings summary
 7. Frontend

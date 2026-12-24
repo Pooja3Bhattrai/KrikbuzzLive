@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,15 +20,20 @@ public class BallIngestionService {
     private final InningsRepository inningsRepository;
     private final PlayerRepository players;
     private final BallRepository balls;
+    private final OverLock overLock;
+    private final JdbcClient jdbc;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
     public BallIngestionService(MatchRepository matches, InningsRepository inningsRepository, PlayerRepository players,
-                                BallRepository balls, Clock clock, ApplicationEventPublisher events) {
+                                BallRepository balls, OverLock overLock, JdbcClient jdbc, Clock clock,
+                                ApplicationEventPublisher events) {
         this.matches = matches;
         this.inningsRepository = inningsRepository;
         this.players = players;
         this.balls = balls;
+        this.overLock = overLock;
+        this.jdbc = jdbc;
         this.clock = clock;
         this.events = events;
     }
@@ -58,6 +64,7 @@ public class BallIngestionService {
         List<Player> bowling = players.findByMatchIdAndTeamOrderByBattingOrder(matchId, innings.getBowlingTeam());
 
         Score before = innings.score();
+        overLock.lockForBowling(matchId, innings.getInningsNumber(), before.nextOver()); // predictions close here
         Score after = before.plus(delivery);
         Crease crease = new Crease(orderOf(batting, innings.getStrikerId()), orderOf(batting, innings.getNonStrikerId()))
                 .after(delivery, after);
@@ -66,11 +73,26 @@ public class BallIngestionService {
                 bowlerFor(bowling, before.nextOver())));
         innings.record(after, idOf(batting, crease.striker()), idOf(batting, crease.nonStriker()));
 
-        if (after.inningsOver(match.getOversPerInnings(), innings.getTarget())) {
+        boolean inningsOver = after.inningsOver(match.getOversPerInnings(), innings.getTarget());
+        boolean sixthBall = delivery.legal() && after.legalBalls() % Score.BALLS_PER_OVER == 0;
+        if (sixthBall || inningsOver) { // an innings can end in the middle of an over
+            finishOver(matchId, innings.getInningsNumber(), before.nextOver());
+        }
+        if (inningsOver) {
             finishInnings(match, innings, bowling);
         }
         events.publishEvent(new BallRecorded(matchId, ball.getSeq())); // listeners run only after commit
         return ball.getSeq(); // match and innings are managed entities: Hibernate writes their changes at commit
+    }
+
+    private void finishOver(String matchId, int innings, int over) {
+        jdbc.sql("""
+                        INSERT INTO over_results (match_id, innings_number, over_number, runs)
+                        SELECT match_id, innings_number, over_number, sum(total_runs) FROM balls
+                        WHERE match_id = :match AND innings_number = :innings AND over_number = :over
+                        GROUP BY match_id, innings_number, over_number""")
+                .param("match", matchId).param("innings", innings).param("over", over).update();
+        events.publishEvent(new OverCompleted(matchId, innings, over));
     }
 
     /**

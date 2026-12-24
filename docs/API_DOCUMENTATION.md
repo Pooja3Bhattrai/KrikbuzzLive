@@ -12,6 +12,9 @@ This lists what is implemented now. The live version is at `/swagger-ui.html`, a
 | `GET /api/matches/{id}` | Public | 200 `{match, batting, bowling}` for the current innings |
 | `GET /api/matches/{id}/balls?since=&limit=` | Public | 200 `{balls, hasMore}` |
 | `POST /api/matches/{id}/simulate?balls=` | ADMIN | 200 `{balls, hasMore}`: the balls just bowled |
+| `POST /api/matches/{id}/predictions` | Signed in | 201 the saved prediction |
+| `GET /api/matches/{id}/predictions?limit=` | Signed in | 200 `{nextOver, predictions}` for the caller |
+| `GET /api/matches/{id}/leaderboard?page=&size=` | Public | 200 `{leaderboard, page, size, total, you}` |
 | `GET /ws?matchId=&since=` | Public | WebSocket upgrade; see [WEBSOCKET_FLOW.md](WEBSOCKET_FLOW.md) |
 | `GET /actuator/metrics/krikbuzz.ws.connections` | ADMIN | 200 open connections on that server |
 | `GET /api/me` | Signed in | 200 `{id, email, name, role}` |
@@ -32,6 +35,23 @@ Signup needs `email`, `password` (8 to 72 characters, at most 72 bytes) and `nam
 
 `simulate` needs no body and bowls 1 ball unless `balls` (1 to 300) is given.
 
+## Predictions
+
+    POST /api/matches/demo/predictions   {"innings":1,"over":5,"bucket":"6-10"}
+
+- `bucket` is `0-5`, `6-10` or `11+`: all runs in the over, extras included.
+- One per fan per over, for the current or the next innings. It cannot be changed or deleted.
+- An over closes at its first delivery, even a wide. After that, the answer is 409.
+- Points: 10 for the right bucket, 3 for the one next to it, otherwise 0. If an innings ends during an over, that over is scored
+  with the runs it had.
+- `status` is `OPEN`, `LOCKED`, `SCORED`, or `VOID` when the innings ended before the over was bowled.
+- `nextOver` is the first over that can still be predicted.
+
+## Leaderboard
+
+`page` counts from 0 and `size` is 1 to 100. Fans with equal points share a rank, and the next rank is skipped: 1, 2, 2, 4. `you` is
+the caller's own row when a token is sent.
+
 ## Errors
 
 Errors use RFC 9457 problem JSON. Validation errors add an `errors` object keyed by field.
@@ -44,5 +64,5 @@ Errors use RFC 9457 problem JSON. Validation errors add an `errors` object keyed
 | 401 | No valid token, or incorrect email or password |
 | 403 | Signed in, but not allowed |
 | 404 | No such match |
-| 409 | Email already registered, or the match is not simulated or not live |
+| 409 | Email already registered, over closed or already predicted, or the match is not simulated or not live |
 | 503 | Database unavailable; retry after the `Retry-After` seconds |

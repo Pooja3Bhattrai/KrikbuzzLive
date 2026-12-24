@@ -2,8 +2,9 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and grounded AI answers.
 
-**Status: Phase 3 of 8.** Accounts and roles work, and the `demo` match plays itself: a ball about every 2.5 seconds,
-scored, stored, and pushed live over WebSocket with gap-free reconnects. There is no UI yet. See the roadmap in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status: Phase 4 of 8.** Accounts and roles work, and the `demo` match plays itself: a ball about every 2.5 seconds,
+scored, stored, and pushed live over WebSocket with gap-free reconnects. Fans can predict
+overs and climb a live leaderboard. There is no UI yet. See the roadmap in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Run it (Linux, without Docker)
 
