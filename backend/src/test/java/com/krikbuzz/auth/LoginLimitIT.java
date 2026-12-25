@@ -19,8 +19,8 @@ import org.springframework.test.context.TestPropertySource;
 /** Regression: 600 wrong passwords in 9 seconds were all checked. Smaller limits than production keep the test short. */
 @TestPropertySource(properties = {
         "krikbuzz.login-limit.account-from-address.max=5", "krikbuzz.login-limit.account-from-address.window=3s",
-        "krikbuzz.login-limit.address.max=12", "krikbuzz.login-limit.address.window=3s",
-        "krikbuzz.login-limit.account.max=8", "krikbuzz.login-limit.account.window=3s"})
+        "krikbuzz.login-limit.address.max=12", "krikbuzz.login-limit.address.window=60s",
+        "krikbuzz.login-limit.account.max=8", "krikbuzz.login-limit.account.window=60s"})
 class LoginLimitIT extends IntegrationTest {
     private static final String RIGHT = "right-password";
     private String email;

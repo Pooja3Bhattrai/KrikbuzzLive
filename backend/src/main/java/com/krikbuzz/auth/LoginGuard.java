@@ -1,15 +1,11 @@
 package com.krikbuzz.auth;
 
+import static com.krikbuzz.ratelimit.ClientKeys.hash;
+import static com.krikbuzz.ratelimit.ClientKeys.network;
+
 import com.krikbuzz.common.ApiException;
 import com.krikbuzz.ratelimit.Counter;
 import com.krikbuzz.ratelimit.RateLimiter;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -20,8 +16,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class LoginGuard {
-    private static final int IPV6_NETWORK_BYTES = 8;
-
     private final RateLimiter limiter;
     private final LoginLimitProperties limits;
 
@@ -51,26 +45,6 @@ public class LoginGuard {
             if (!wrongPassword) { // success, or our own failure such as a database outage
                 permit.giveBack();
             }
-        }
-    }
-
-    /** One home connection usually owns a whole IPv6 /64, which is 2^64 addresses, so those count as one. */
-    static String network(String address) {
-        try {
-            byte[] bytes = InetAddress.getByName(address).getAddress(); // always a literal address, so no DNS lookup
-            return HexFormat.of().formatHex(bytes.length == 4 ? bytes : Arrays.copyOf(bytes, IPV6_NETWORK_BYTES));
-        } catch (UnknownHostException e) {
-            return address;
-        }
-    }
-
-    /** Keeps emails and addresses out of Redis, and keeps keys short however long the input is. */
-    private static String hash(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // every Java platform has SHA-256
         }
     }
 }

@@ -26,9 +26,13 @@ import org.testcontainers.containers.PostgreSQLContainer;
         "krikbuzz.jwt.secret=" + IntegrationTest.JWT_SECRET,
         "krikbuzz.admin.email=" + IntegrationTest.ADMIN_EMAIL,
         "krikbuzz.admin.password=" + IntegrationTest.ADMIN_PASSWORD,
+        "krikbuzz.demo-fan.email=demo-fan@test.local", "krikbuzz.demo-fan.password=demo-fan-password",
         "spring.data.redis.database=1", // a running application uses 0
         "krikbuzz.simulator.enabled=false", // tests decide when balls are bowled
         "krikbuzz.predictions.auto-score=false", // and when overs are scored
+        "krikbuzz.commentary.enabled=false", "krikbuzz.summaries.enabled=false",
+        "krikbuzz.ai.failures-before-pause=1000000", // tests share one application; AiClientTest covers the breaker
+        "krikbuzz.ai.api-key=", // never spend a real key on tests; FakeAi stands in where a test needs answers
         "spring.datasource.hikari.connection-init-sql=SET lock_timeout = '10s'" // a lock bug fails a test, not freezes it
 })
 @AutoConfigureMockMvc

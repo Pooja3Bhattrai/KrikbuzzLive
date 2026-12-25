@@ -20,18 +20,33 @@ public class AdminBootstrap implements ApplicationRunner {
     private final UserRepository users;
     private final String email;
     private final String password;
+    private final String fanEmail;
+    private final String fanPassword;
 
     public AdminBootstrap(AuthService auth, UserRepository users,
                           @Value("${krikbuzz.admin.email}") String email,
-                          @Value("${krikbuzz.admin.password}") String password) {
+                          @Value("${krikbuzz.admin.password}") String password,
+                          @Value("${krikbuzz.demo-fan.email}") String fanEmail,
+                          @Value("${krikbuzz.demo-fan.password}") String fanPassword) {
         this.auth = auth;
         this.users = users;
         this.email = email;
         this.password = password;
+        this.fanEmail = fanEmail;
+        this.fanPassword = fanPassword;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        createAdmin();
+        // An ordinary FAN whose password may be public, so that visitors can look around without signing up.
+        if (!fanEmail.isBlank() && users.findByEmail(AuthService.normalize(fanEmail)).isEmpty()) {
+            auth.createUser(fanEmail, fanPassword, "Demo Fan", Role.FAN);
+            log.info("Created the demo fan account");
+        }
+    }
+
+    private void createAdmin() {
         if (email.isBlank()) {
             return;
         }

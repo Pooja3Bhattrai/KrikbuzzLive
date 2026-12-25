@@ -65,10 +65,37 @@ krikbuzz:
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+  demo-fan:                        # optional account for visitors, never an admin
+    email: ${DEMO_FAN_EMAIL:}
+    password: ${DEMO_FAN_PASSWORD:}
   login-limit:                     # failed logins only
     account-from-address: { max: 5, window: 5m }    # normal typing mistakes; a stranger elsewhere cannot use it up
     account: { max: 50, window: 15m }               # one account guessed from many addresses
     address: { max: 50, window: 15m }               # one address guessing at many accounts
+  ai:
+    provider: ${AI_PROVIDER:gemini}            # gemini, groq or openrouter
+    api-key: ${AI_API_KEY:}                    # empty: no AI, every feature uses its fallback
+    model: ${AI_MODEL:}                        # empty: the provider's default, see AiProperties
+    base-url: ${AI_BASE_URL:}                  # only to use another compatible service
+    reasoning-effort: ${AI_REASONING_EFFORT:}  # e.g. low; allowed values depend on the model
+    failures-before-pause: 3
+    pause: 30s                                 # a 429 pauses for as long as the provider says
+  chat:
+    limit: { max: 5, window: 10s }             # per fan
+    moderation-timeout: 4s
+    when-ai-is-away: ${CHAT_WHEN_AI_IS_AWAY:strict-rules}   # or reject, to refuse every message without AI
+  commentary:
+    enabled: ${COMMENTARY_ENABLED:true}
+    ai-window: 20s                             # a ball older than this gets a rule-based line
+    ai-timeout: 9s
+    batch: 12                                  # balls per request
+    ai-pace: { max: 1, window: 10s }           # all servers together; free plans allow few requests
+    ai-daily: { max: "${AI_COMMENTARY_PER_DAY:60}", window: 24h }  # leaves the rest of the quota for chat and questions
+  ask:
+    limit: { max: 30, window: 1m }             # per address
+    ai-timeout: 4s
+  summaries:
+    enabled: ${SUMMARIES_ENABLED:true}
   realtime:
     ping-interval: 20s
     pong-timeout: 50s              # no pong for this long means the fan is gone

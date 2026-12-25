@@ -152,4 +152,12 @@ class AuthApiIT extends IntegrationTest {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/auth/login']").exists());
     }
+
+    @Test
+    void theDemoFanIsOnlyAFan() throws Exception {
+        adminBootstrap.run(null);
+        adminBootstrap.run(null); // a second server or a restart
+        String fan = token(login("demo-fan@test.local", "demo-fan-password").andExpect(status().isOk()));
+        assertThat(simulateStatus(fan)).isEqualTo(403);
+    }
 }
