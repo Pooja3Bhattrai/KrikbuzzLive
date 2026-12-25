@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from 'vitest';
 import type { Ball, Snapshot } from './api';
-import { advance, bucketOf, chip, describe, displayStatus, groupOvers, inningsLabel, nextOpenOver } from './cricket';
+import { advance, bucketOf, chip, describe, displayStatus, groupOvers, inningsLabel, nextOpenOver, overdueCommentary, statsOf, withCommentary } from './cricket';
 
 const ball = (over: Omit<Partial<Ball>, 'score'> & { score?: Partial<Ball['score']> } = {}): Ball => ({
   id: 1, matchId: 'demo', seq: 1, innings: 1, over: 1, ball: 1, deliveryType: 'LEGAL', legal: true, runs: 0, batterRuns: 0,
@@ -89,5 +89,34 @@ group('words', () => {
   it('names innings of the looping match', () => {
     expect(inningsLabel(3)).toEqual({ game: 2, half: '1st innings' });
     expect(inningsLabel(4)).toEqual({ game: 2, half: '2nd innings' });
+  });
+});
+
+group('commentary', () => {
+  const balls = Array.from({ length: 20 }, (_, i) => ball({ seq: i + 1, commentary: i === 2 ? null : 'said' }));
+  it('fills in a missing line and never replaces one', () => {
+    const next = withCommentary({ ...start, balls }, [{ seq: 3, text: 'late' }, { seq: 4, text: 'other' }, { seq: 99, text: 'x' }]);
+    expect(next.balls[2]!.commentary).toBe('late');
+    expect(next.balls[3]!.commentary).toBe('said');
+  });
+  it('notices a line that never came, but waits for recent ones', () => {
+    expect(overdueCommentary(balls)).toBe(3);
+    expect(overdueCommentary(balls.slice(0, 10))).toBeNull();
+  });
+});
+
+it('statsOf counts one innings only', () => {
+  const stats = statsOf([
+    ball({ innings: 1, runs: 6, batterRuns: 6 }),
+    ball({ innings: 2, runs: 4, batterRuns: 4 }),
+    ball({ innings: 2, deliveryType: 'WIDE', legal: false, runs: 1, extras: 1 }),
+    ball({ innings: 2, wicket: true, dismissalType: 'BOWLED', dismissedPlayer: 'Asha' }),
+    ball({ innings: 2, over: 2, runs: 1, batterRuns: 1 }),
+    ball({ innings: 2, over: 2 }),
+  ], 2);
+  expect(stats).toEqual({
+    overs: [{ over: 1, runs: 5, wickets: 1 }, { over: 2, runs: 1, wickets: 0 }],
+    dots: 2, singles: 1, twosAndThrees: 0, fours: 1, sixes: 0, boundaryRuns: 4, extras: 1, legalBalls: 4,
+    partnership: { runs: 1, balls: 2 },
   });
 });

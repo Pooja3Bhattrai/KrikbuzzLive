@@ -41,6 +41,48 @@ export function inningsLabel(number: number) {
   return { game: Math.ceil(number / 2), half: number % 2 === 1 ? '1st innings' : '2nd innings' };
 }
 
+/** Adds commentary lines to the balls they belong to. Lines for balls that are not shown are ignored. */
+export function withCommentary(now: Snapshot, lines: { seq: number; text: string | null }[]): Snapshot {
+  const bySeq = new Map(lines.map((l) => [l.seq, l.text]));
+  return { ...now, balls: now.balls.map((b) => (b.commentary === null && bySeq.get(b.seq) ? { ...b, commentary: bySeq.get(b.seq)! } : b)) };
+}
+
+/**
+ * Commentary messages are not replayed, so one can be lost, for example during a reconnect. Returns the first ball that has
+ * waited far too long for its line, or null. The server gives every ball a line within about 20 seconds.
+ */
+export function overdueCommentary(balls: Ball[], patience = 14): number | null {
+  return balls.slice(0, -patience).find((b) => b.commentary === null)?.seq ?? null;
+}
+
+export type OverRuns = { over: number; runs: number; wickets: number };
+export type Stats = {
+  overs: OverRuns[]; dots: number; singles: number; twosAndThrees: number; fours: number; sixes: number; extras: number;
+  legalBalls: number; boundaryRuns: number; partnership: { runs: number; balls: number };
+};
+
+/** Figures of one innings, from its balls. All of an innings is always in the ball list, so nothing has to be requested. */
+export function statsOf(all: Ball[], innings: number): Stats {
+  const balls = all.filter((b) => b.innings === innings);
+  const count = (test: (b: Ball) => boolean) => balls.filter(test).length;
+  const partnership = balls.slice(balls.findLastIndex((b) => b.wicket) + 1);
+  const fours = count((b) => b.batterRuns === 4);
+  const sixes = count((b) => b.batterRuns === 6);
+  return {
+    overs: groupOvers(balls).reverse().map(({ over, runs, wickets }) => ({ over, runs, wickets })),
+    dots: count((b) => b.legal && b.runs === 0),
+    singles: count((b) => b.batterRuns === 1),
+    twosAndThrees: count((b) => b.batterRuns === 2 || b.batterRuns === 3),
+    fours, sixes, boundaryRuns: fours * 4 + sixes * 6,
+    extras: balls.reduce((sum, b) => sum + b.extras, 0),
+    legalBalls: count((b) => b.legal),
+    partnership: {
+      runs: partnership.reduce((sum, b) => sum + b.runs, 0),
+      balls: partnership.filter((b) => b.legal).length,
+    },
+  };
+}
+
 const BALLS_KEPT = 400; // about three innings
 
 /**

@@ -21,7 +21,8 @@ export function Commentary({ balls }: { balls: Ball[] }) {
                 <BallChip ball={ball} />
                 <p className="pt-1">
                   <span className="text-muted">{ball.bowler} to {ball.batter}: </span>
-                  <span className={ball.wicket || ball.batterRuns >= 4 ? 'font-semibold' : ''}>{ball.commentary ?? describe(ball)}</span>
+                  <span className={ball.wicket || ball.batterRuns >= 4 ? 'font-semibold' : ''}>{ball.wicket || !ball.commentary ? describe(ball) : ball.commentary}</span>
+                  {ball.wicket && ball.commentary && <span className="block">{ball.commentary}</span>}
                 </p>
               </li>
             ))}

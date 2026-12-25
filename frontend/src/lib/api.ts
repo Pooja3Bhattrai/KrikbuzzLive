@@ -32,6 +32,11 @@ export type LeaderboardRow = { rank: number; name: string; points: number; predi
 export type Leaderboard = {
   leaderboard: LeaderboardRow[]; page: number; size: number; total: number; you: LeaderboardRow | null;
 };
+export type ChatMessage = { id: number; name: string; text: string; timestamp: string };
+export type Summary = {
+  innings: number; battingTeam: string; runs: number; wickets: number; overs: string; topScorer: string; bestBowling: string;
+  highlights: string[]; text: string;
+};
 export type User = { id: string; email: string; name: string; role: 'FAN' | 'ADMIN' };
 export type Session = { token: string; user: User };
 
@@ -78,6 +83,11 @@ export const api = {
   login: (body: { email: string; password: string }) => request<Session>('/api/auth/login', { method: 'POST', body }),
   matches: () => request<Match[]>('/api/matches'),
   snapshot: (id: string, balls: number) => request<Snapshot>(`${match(id)}/snapshot?balls=${balls}`),
+  ballsAfter: (id: string, since: number, limit: number) => request<{ balls: Ball[] }>(`${match(id)}/balls?since=${since}&limit=${limit}`),
+  chat: (id: string, before?: number) => request<{ messages: ChatMessage[]; hasMore: boolean }>(`${match(id)}/chat${before ? `?before=${before}` : ''}`),
+  say: (id: string, text: string) => request<ChatMessage>(`${match(id)}/chat`, { method: 'POST', body: { text } }),
+  ask: (id: string, question: string) => request<{ answer: string }>(`${match(id)}/ask`, { method: 'POST', body: { question } }),
+  summary: (id: string) => request<{ summary: Summary | null }>(`${match(id)}/summary`),
   leaderboard: (id: string, page: number, size: number) => request<Leaderboard>(`${match(id)}/leaderboard?page=${page}&size=${size}`),
   myPredictions: (id: string) => request<{ nextOver: OverRef | null; predictions: Prediction[] }>(`${match(id)}/predictions?limit=30`),
   predict: (id: string, body: OverRef & { bucket: Bucket }) => request<Prediction>(`${match(id)}/predictions`, { method: 'POST', body }),

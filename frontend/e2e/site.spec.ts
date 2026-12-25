@@ -179,3 +179,116 @@ test('too many wrong passwords: the page says when to try again', async ({ page 
   }
   await expect(page.getByRole('alert')).toHaveText('Too many attempts. Try again in 5 minutes.');
 });
+
+test('every ball gets a line of commentary', async ({ page }) => {
+  await page.goto('/match/demo');
+  // Rule-based lines, because these tests run without an AI key. The page must receive them live, not only on reload.
+  await expect.poll(async () => {
+    const { balls } = await (await page.request.get('/api/matches/demo/balls?limit=12')).json();
+    const line = balls.find((b: { commentary: string | null; seq: number }) => b.commentary);
+    return line && (await page.locator(`[data-seq="${line.seq}"]`).textContent())?.includes(line.commentary);
+  }).toBe(true);
+});
+
+test('fans chat live, and abuse and flooding are refused', async ({ page, browser }) => {
+  await signUp(page);
+  const phone = test.info().project.name === 'phone';
+  const other = await (await browser.newContext()).newPage(); // a second fan, not signed in
+  await other.goto('http://localhost:5174/match/demo');
+  await expect(other.getByRole('status').getByText('Live')).toBeVisible();
+  if (phone) for (const p of [page, other]) await p.getByRole('tab', { name: 'Chat' }).click();
+
+  const text = `What a fantastic six! ${crypto.randomUUID().slice(0, 8)}`;
+  const box = page.getByLabel('Your message');
+  const send = page.getByRole('button', { name: 'Send' });
+  await box.fill(text);
+  await send.click();
+  await expect(page.getByRole('log').getByText(text)).toHaveCount(1);
+  await expect(other.getByRole('log').getByText(text)).toHaveCount(1); // arrived without a reload
+  await expect(other.getByRole('link', { name: 'Log in to chat' })).toBeVisible();
+  await expect(box).toHaveValue('');
+
+  await box.fill('you idiot');
+  await send.click();
+  await expect(page.getByText(/This message was blocked/)).toBeVisible();
+  await expect(box).toHaveValue('you idiot'); // still there to be changed
+  for (let i = 0; i < 4; i++) {
+    await box.fill(`again ${i}`);
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(page.getByRole('button', { name: 'Sending' })).toBeHidden();
+  }
+  await expect(page.getByText(/Too many attempts/)).toBeVisible();
+  await shot(page, 'chat');
+  await page.reload();
+  if (phone) await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.getByRole('log').getByText(text)).toHaveCount(1);
+  await expect(page.getByRole('log').getByText('you idiot')).toHaveCount(0);
+
+  // With more messages than fit, the newest is in view, also when the list was filled while its tab was hidden.
+  for (let i = 0; i < 3; i++) {
+    const { token } = await (await page.request.post('/api/auth/signup', { data: { email: `f-${crypto.randomUUID()}@example.com`, password: 'correct-horse', name: 'Crowd' } })).json();
+    for (let j = 0; j < 5; j++) await page.request.post('/api/matches/demo/chat', { headers: { Authorization: `Bearer ${token}` }, data: { text: `Message ${i}${j}` } });
+  }
+  await page.reload();
+  await page.waitForTimeout(1000);
+  if (phone) await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.getByRole('log').getByText('Message 24').last()).toBeVisible();
+  await expect.poll(() => page.getByRole('log').evaluate((l) => ({ overflows: l.scrollHeight > l.clientHeight + 100,
+    atEnd: l.scrollHeight - l.scrollTop - l.clientHeight < 5 }))).toEqual({ overflows: true, atEnd: true });
+  await page.getByRole('log').scrollIntoViewIfNeeded();
+  await shot(page, 'chat-full');
+  await other.context().close();
+});
+
+test('ask the match, and read the statistics', async ({ page }) => {
+  await page.goto('/match/demo');
+  const phone = test.info().project.name === 'phone';
+  if (phone) await page.getByRole('tab', { name: 'Ask' }).click();
+  await page.getByRole('button', { name: 'What is the current run rate?' }).click();
+  await expect(page.getByText(/The run rate in the current innings is|no data for that/)).toBeVisible();
+  await page.getByLabel('Your question').fill('Who will win the world cup?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByText(/That information is not available/)).toBeVisible();
+  await shot(page, 'ask');
+
+  await page.getByRole('tab', { name: 'Stats' }).click();
+  await expect(page.getByText(/Current partnership|A new innings is starting/)).toBeVisible();
+  await shot(page, 'stats');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('the scorecard opens without a network, and says that it is not live', async ({ page, context }) => {
+  await page.goto('/match/demo');
+  await expect(page.getByRole('status').getByText('Live')).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText(/Not live. This is the score you last saw/)).toBeVisible();
+  await expect(page.getByTestId('score')).toHaveText(/^\d+\/\d+$/);
+  await page.getByRole('tab', { name: 'Scorecard' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Bowler' })).toBeVisible();
+  await shot(page, 'offline');
+  await context.setOffline(false);
+  await expect(page.getByRole('status').getByText('Live', { exact: true })).toBeVisible({ timeout: 15_000 });
+  expectNoHoles(await page.getByRole('tab', { name: 'Ball by ball' }).click().then(() => seqs(page)));
+});
+
+test('a question asked by voice is answered on screen and aloud', async ({ page }) => {
+  await page.addInitScript(() => { // no microphone here, so only the browser's speech service is replaced
+    const w = window as unknown as Record<string, unknown>;
+    w.spoken = [];
+    speechSynthesis.speak = (u) => { (w.spoken as string[]).push(u.text); };
+    w.SpeechRecognition = w.webkitSpeechRecognition = class {
+      onresult?: (e: unknown) => void; onend?: () => void;
+      start() { setTimeout(() => { this.onresult?.({ results: [[{ transcript: 'what is the score' }]] }); this.onend?.(); }, 300); }
+      abort() {}
+    };
+  });
+  await page.goto('/match/demo');
+  if (test.info().project.name === 'phone') await page.getByRole('tab', { name: 'Ask' }).click();
+  await page.getByRole('button', { name: 'Ask by voice' }).click();
+  await expect(page.getByText('Listening. Ask your question.')).toBeVisible();
+  await expect(page.getByText(/after .* overs in the current innings/)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.join())).toMatch(/\d+ for \d+/);
+});

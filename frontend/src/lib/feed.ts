@@ -1,12 +1,18 @@
-import type { Ball, LeaderboardRow } from './api';
+import type { Ball, ChatMessage, LeaderboardRow, Summary } from './api';
 
 export type FeedStatus = 'connecting' | 'live' | 'reconnecting';
 export type LeaderboardMessage = { type: 'leaderboard'; innings: number; over: number; runs: number; leaderboard: LeaderboardRow[] };
-type Message = { type: 'ball'; seq: number; data: Ball } | LeaderboardMessage | { type: 'heartbeat'; seq: number };
+export type CommentaryLine = { seq: number; text: string };
+/** Balls arrive in order and are replayed. Everything else is best effort and can also be read over REST. */
+type Message = { type: 'ball'; seq: number; data: Ball } | LeaderboardMessage | { type: 'commentary'; data: CommentaryLine[] }
+  | { type: 'chat'; data: ChatMessage } | { type: 'summary'; data: Summary } | { type: 'heartbeat'; seq: number };
 
 export type FeedEvents = {
   onBall: (ball: Ball) => void;
   onLeaderboard: (message: LeaderboardMessage) => void;
+  onCommentary: (lines: CommentaryLine[]) => void;
+  onChat: (message: ChatMessage) => void;
+  onSummary: (summary: Summary) => void;
   onStatus: (status: FeedStatus) => void;
 };
 
@@ -70,6 +76,9 @@ export class MatchFeed {
 
   private receive(message: Message) {
     if (message.type === 'leaderboard') return this.events.onLeaderboard(message);
+    if (message.type === 'commentary') return this.events.onCommentary(message.data);
+    if (message.type === 'chat') return this.events.onChat(message.data);
+    if (message.type === 'summary') return this.events.onSummary(message.data);
     if (message.type !== 'ball' || message.seq <= this.lastSeq) return; // heartbeat, or a ball we already have
     if (message.seq !== this.lastSeq + 1) return this.lost(); // a hole should be impossible; asking again is always safe
     this.lastSeq = message.seq;

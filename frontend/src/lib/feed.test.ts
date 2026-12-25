@@ -24,7 +24,7 @@ beforeEach(() => {
   balls = [];
   statuses = [];
   feed = new MatchFeed('demo', 100, {
-    onBall: (b) => balls.push(b.seq), onLeaderboard: () => {}, onStatus: (s) => statuses.push(s),
+    onBall: (b) => balls.push(b.seq), onLeaderboard: () => {}, onChat: () => {}, onCommentary: () => {}, onSummary: () => {}, onStatus: (s) => statuses.push(s),
   }, 'ws://test');
   feed.start();
   latest().onopen?.();
