@@ -54,7 +54,7 @@ e2e() {
   (cd "$ROOT/backend" && ./mvnw -q package -DskipTests)
   sql dropdb --if-exists $db; sql createdb $db
   redis-server --port 6390 --bind 127.0.0.1 --save '' --appendonly no >/dev/null & pids+=($!)
-  DB_URL="jdbc:postgresql://localhost:$PGPORT/$db" REDIS_PORT=6390 PORT=8090 SIMULATOR_INTERVAL=700ms \
+  DB_URL="jdbc:postgresql://localhost:$PGPORT/$db" REDIS_PORT=6390 PORT=8090 AI_API_KEY='' SIMULATOR_INTERVAL=700ms \
     "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$ROOT/backend/target/krikbuzz-backend.jar" > "$ROOT/.tools/e2e.log" & pids+=($!)
   for _ in $(seq 120); do curl -sf localhost:8090/api/health >/dev/null && break; sleep 0.5; done
   curl -sf localhost:8090/api/health >/dev/null || { tail -5 "$ROOT/.tools/e2e.log"; return 1; }

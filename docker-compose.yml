@@ -1,0 +1,65 @@
+# ./dev.sh setup && docker compose up --build, then open http://localhost:8000
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: krikbuzz
+      POSTGRES_USER: ${DB_USER:-krikbuzz}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run ./dev.sh setup first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d krikbuzz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"] # signals and counters only; nothing to keep
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/krikbuzz
+      DB_USER: ${DB_USER:-krikbuzz}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?run ./dev.sh setup first}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO_FAN_EMAIL: ${DEMO_FAN_EMAIL:-}
+      DEMO_FAN_PASSWORD: ${DEMO_FAN_PASSWORD:-}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:*}
+      FORWARD_HEADERS_STRATEGY: native # nginx is in front and sets the header itself
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_REASONING_EFFORT: ${AI_REASONING_EFFORT:-}
+      AI_COMMENTARY_PER_DAY: ${AI_COMMENTARY_PER_DAY:-60}
+      CHAT_WHEN_AI_IS_AWAY: ${CHAT_WHEN_AI_IS_AWAY:-strict-rules}
+    depends_on: # Redis is not required to start; the API works without it
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build: frontend
+    ports:
+      - "${WEB_PORT:-8000}:80" # the only port that is open to the outside
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
