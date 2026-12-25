@@ -23,3 +23,9 @@
 | Login answers 429 | Too many wrong passwords. Wait for the time shown. On your own machine you can clear it: `redis-cli -p 6380 --scan --pattern 'krikbuzz:limit:*' \| xargs redis-cli -p 6380 del` |
 | Behind a proxy, many fans get 429 at once | They share the proxy's address. Set `FORWARD_HEADERS_STRATEGY=native`, and only when a proxy is really in front. |
 | The match page shows an error after an update | The website is newer than the running API. Restart `./dev.sh run`. |
+| Commentary is always rule-based | Look for `No AI key` or `AI ... failed` in the log. Lines are also rule-based when nobody has the match open, and after `AI_COMMENTARY_PER_DAY` requests. |
+| `AI paused for N s` | The provider failed three times or answered 429. Fallbacks are used, and AI is tried again after the pause. |
+| `HTTP 400` or `404` from AI | Usually a wrong `AI_MODEL`, or an `AI_REASONING_EFFORT` that the model does not accept. |
+| `AI_MODEL is required for OPENROUTER` | Its free models change often, so there is no safe default. Choose one at openrouter.ai/models. |
+| Compose: `run ./dev.sh setup first` | `.env` is missing or incomplete. |
+| Compose: WebSocket refused with 403 | Set `WS_ALLOWED_ORIGINS` to the address in your browser, for example `https://example.com`. |

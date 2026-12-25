@@ -2,6 +2,35 @@
 
 Real bugs found in this project: what we saw, how we found the cause, the fix, and the proof. Newest first.
 
+## 2026-12-25: a name at the start of a sentence was not seen as a name
+
+**Symptom.** A unit test for the AI fact check failed: a correct rewording was refused.
+
+**Cause.** `Grounding` ignored the first word of a sentence, because every sentence starts with a capital. So "Arin Vale leads" counted
+one name and "It is Arin Vale" counted two. Worse, "Kohli and Arin Vale lead" would have passed.
+
+**Fix.** The first word counts as a name when what follows shows it: another capitalised word, or a verb such as "leads".
+
+**Proof.** `GroundingTest` now also contains an invented player at the start of the sentence.
+
+## 2026-12-25: on a phone, the chat would open at its oldest message
+
+**Symptom.** Noticed while fixing a failing browser test. On a phone the chat fills while its tab is hidden.
+
+**Cause.** A hidden element has no height, so "scroll to the end" did nothing.
+
+**Fix and proof.** `ChatPanel` scrolls again when the list gets its size (`ResizeObserver`). The browser test checks the scroll position with
+more messages than fit.
+
+## 2026-12-25: a login test failed only on a busy computer
+
+**Symptom.** `LoginLimitIT` accepted 30 guesses instead of 12, once.
+
+**Cause.** The test used a 3 s window, but its 60 password checks took 9 s because the computer was busy. Old attempts had expired. The code
+was right and the test depended on speed.
+
+**Fix.** 60 s windows for the two limits whose expiry is not part of a test.
+
 ## 2026-12-25: 600 wrong passwords, none refused
 
 **Symptom.** The audit sent 600 wrong passwords for one account in 9 seconds. All 600 were checked.
@@ -53,3 +82,16 @@ the timer only hands work to it.
 **Proof.** Longest wait between balls: 2.73 s with 400,000 predictions and 2.71 s with 1,200,000. Stopping the server in the middle
 of scoring left nothing half-written, and all 400,000 were scored after the restart. `SimulatorIsolationIT` got 0 balls in 6 s before
 the fix.
+
+## 2026-12-25: the offline page stayed blank
+
+**Symptom.** With the network off, the match page opened but showed nothing. The service worker had saved the script and still said it had not.
+
+**Cause.** The web server sent `Vary: Origin`. The service worker saved the script with a request without `Origin`, but the browser loads a
+module script with one. The cache compares the headers named in `Vary`, so it found no match.
+
+**How it was found.** The browser test failed, and its network trace showed the request for the script reaching the (missing) network.
+
+**Fix.** `cache.match(request, { ignoreVary: true })`. This is safe because each file name contains a hash of its content.
+
+**Proof.** `the scorecard opens without a network, and says that it is not live` failed before and passes now, on desktop and phone.

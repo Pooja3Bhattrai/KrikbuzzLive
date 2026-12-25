@@ -1,0 +1,63 @@
+# Test report
+
+Run on 2026-12-25 on the development laptop: Ubuntu 26.04, Core Ultra 5 125U, Java 21, Node 22, PostgreSQL 18, a real Redis. No real AI key.
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend unit | `./dev.sh test` | 137 passed |
+| Backend integration, real PostgreSQL and Redis | `./dev.sh test` | 89 passed |
+| Type check and frontend logic | `cd frontend && npx tsc --noEmit && npm test` | 23 passed |
+| Browser, desktop and phone, production build | `./dev.sh e2e` | 22 passed |
+| Contract of the brief, 50 fans | `node loadtest/contract.mjs http://localhost:8091` | 28 of 28 checks passed |
+| Load, 50 fans, 60 s | `loadtest/measure.sh 50 60` | No ball lost or repeated |
+| Load, 500 fans, 45 s | `loadtest/measure.sh 500 45` | No ball lost or repeated |
+
+Three backend tests and four browser tests failed on the way; their causes are in [DEBUGGING_LOG.md](DEBUGGING_LOG.md) or were mistakes in the new tests.
+
+## What is covered
+
+| Area | Main tests |
+|---|---|
+| Scoring, overs, extras, wickets | `ScoringTest`, `MatchEngineIT` |
+| Signup, login, JWT, roles, login limit | `AuthApiIT`, `TokenServiceTest`, `LoginLimitIT` |
+| Simulator on time while scoring is busy | `SimulatorIsolationIT` |
+| WebSocket: live, order, 80 fans, reconnect, duplicates | `WebSocketIT`, `MatchFeedTest`, `RedisDownIT` |
+| Predictions: lock, simultaneous requests, points | `PredictionIT`, `LiveLeaderboardIT` |
+| Chat: live, one room only, 401, 400, 422, 429 with 20 simultaneous requests, slow moderator | `ChatIT`, `WordFilterTest` |
+| Commentary: batches, false lines, AI down, two servers, no delay for the match | `CommentaryIT`, `LineTest` |
+| Ask: the six questions in the brief, every topic at four stages, lying model, prompt injection | `AskIT`, `QuestionTest`, `GroundingTest` |
+| AI client: timeout, retry, 429, circuit breaker | `AiClientTest`, `OpenAiCompatibleProviderTest` |
+| Innings summary | `SummaryIT` |
+| Offline scorecard, then live again without a hole; voice question answered aloud | `site.spec.ts` |
+
+## Load
+
+Fans lost their connection at random (1% per second) and came back with their last `seq`. Latency runs from the database timestamp to the client.
+
+| | 50 fans | 500 fans |
+|---|---|---|
+| Balls received | 1,298 | 9,988 |
+| Lost / repeated | 0 / 0 | 0 / 0 |
+| Disconnects, all reconnected | 31 | 223 |
+| Latency p50 / p95 / p99 / max | 18 / 25 / 30 / 30 ms | 45 / 100 / 116 / 119 ms |
+| Server CPU (of one core) | 15.8% | 43.9% |
+| Server peak memory | 505 MB | 663 MB |
+| Database transactions per second | 22.4 | 35.8 |
+| Rows read / written per second | 508 / 2.1 | 563 / 3.2 |
+| Busy database connections, at most | 1 | 3 |
+
+Earlier the same day, with 1,200,000 predictions waiting to be scored, the longest wait between two balls was 2.71 s (the limit is 3 s).
+
+## Two servers and an existing database
+
+Two servers on a copy of the development database, with 4,903 balls from before commentary existed:
+
+- All 4,903 had a line within about 12 seconds of starting.
+- 8 chat messages sent alternately to both servers: 5 accepted, 3 refused with 429. The 5 accepted ones reached fans on both.
+
+## Not tested
+
+- **A real AI provider.** Needs a key.
+- **Docker Compose and Testcontainers.** The machine has no Docker. The base image names were checked on Docker Hub and the file parses, no more.
+- **A deployed version**, real networks, or more than 2,000 connections. Clients and server shared one laptop, so the numbers are not a capacity plan.
+- Browsers other than Chrome. Voice was tested with a simulated speech service, not a real microphone.

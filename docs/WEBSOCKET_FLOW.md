@@ -70,6 +70,18 @@ last one, because a client can lose its connection after receiving a ball but be
 | Fan disappears silently | A ping every 20 s; no pong for 50 s closes the connection |
 | Fan reads too slowly | Falls behind on its own, without a growing queue. If one send blocks for 10 s, it is disconnected |
 
+## Other messages
+
+Only balls have a `seq` and are replayed. The rest is best effort, and each can be read again over REST.
+
+| `type` | When | If one is lost |
+|---|---|---|
+| `leaderboard` | An over was scored | `GET /leaderboard` |
+| `chat` | A message was approved | The page loads the chat again on every new connection |
+| `commentary` | Lines for some balls are ready: `data` is `[{seq, text}]` | The page asks for balls that have waited too long |
+| `summary` | An innings has ended | `GET /summary` |
+| `heartbeat` | Nothing else was sent for 10 s | Nothing to do |
+
 ## Pub/Sub, Streams or Kafka?
 
 | | Stored? | Missed while offline | Fits when |

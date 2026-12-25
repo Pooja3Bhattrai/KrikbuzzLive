@@ -1,8 +1,7 @@
 # Database design
 
 PostgreSQL. Flyway applies `backend/src/main/resources/db/migration` in version order at startup, once each, and records
-them in `flyway_schema_history`. Never edit an applied migration; add a new one. `users`, `matches`, `players`,
-`innings`, `balls`, `over_results`, `predictions`, `prediction_results` and `leaderboard` are in use. The other tables exist, but nothing writes to them yet.
+them in `flyway_schema_history`. Never edit an applied migration; add a new one. Every table below is in use.
 
 ```mermaid
 erDiagram
@@ -32,12 +31,12 @@ erDiagram
 | `innings` | Running totals, so showing the score does not mean adding up every ball. |
 | `balls` | The permanent record of every delivery, and the source of truth. |
 | `ai_commentaries` | Separate because it arrives later and may be retried. |
-| `match_events` | Non-delivery events, such as the end of an innings. |
+| `match_events` | Things that are not a delivery: here, the summary written after each innings. |
 | `predictions` | What a fan guessed. |
 | `prediction_results` | What it scored. Separate, so a guess is never modified afterwards. |
 | `over_results` | Runs per finished over, and the to-do list for scoring (`scored_at IS NULL`). |
 | `leaderboard` | Running totals per fan. Can be rebuilt from `prediction_results`. |
-| `chat_messages` | Approved messages only. |
+| `chat_messages` | Approved messages only. `moderated_by` says who approved each one: the AI provider or `rules`. |
 
 ## Guarantees made by the database
 
@@ -91,7 +90,7 @@ conflict with ingestion, so there is no cycle and no deadlock.
 |---|---|
 | `uq_balls_seq` | Replay: `WHERE match_id = ? AND seq > ? ORDER BY seq` |
 | `ix_balls_innings_over` | Runs in an over; innings statistics |
-| `ix_balls_commentary_pending` (partial) | Balls still waiting for commentary |
+| `ix_balls_commentary_pending` (partial) | Balls still waiting for commentary. `balls.commentary_claimed_until` is the lease of the server that is working on one |
 | `uq_predictions_fan_over` | Duplicate check, and all predictions for an over (hence `user_id` last) |
 | `ix_predictions_user` | A fan's own predictions |
 | `ix_leaderboard_rank` | A leaderboard page, already in order |

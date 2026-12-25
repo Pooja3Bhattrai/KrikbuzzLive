@@ -16,6 +16,10 @@ This lists what is implemented now. The live version is at `/swagger-ui.html`, a
 | `POST /api/matches/{id}/predictions` | Signed in | 201 the saved prediction |
 | `GET /api/matches/{id}/predictions?limit=` | Signed in | 200 `{nextOver, predictions}` for the caller |
 | `GET /api/matches/{id}/leaderboard?page=&size=` | Public | 200 `{leaderboard, page, size, total, you}` |
+| `POST /api/matches/{id}/chat` | Signed in | 201 the message; 422 blocked by moderation; 429 after 5 in 10 s |
+| `GET /api/matches/{id}/chat?before=&limit=` | Public | 200 `{messages, hasMore}` |
+| `POST /api/matches/{id}/ask` | Public | 200 `{"answer":"..."}`; 429 after 30 in a minute from one address |
+| `GET /api/matches/{id}/summary` | Public | 200 `{summary}`: the innings that finished last, or null |
 | `GET /ws?matchId=&since=` | Public | WebSocket upgrade; see [WEBSOCKET_FLOW.md](WEBSOCKET_FLOW.md) |
 | `GET /actuator/metrics/krikbuzz.ws.connections` | ADMIN | 200 open connections on that server |
 | `GET /api/me` | Signed in | 200 `{id, email, name, role}` |
@@ -42,7 +46,8 @@ ball. Do not combine `/api/matches/{id}` with `/balls` for this, because a ball 
 - `over` and `ball` count from 1. A wide or no-ball has the same `ball` number as the delivery that follows it.
 - `score` is the innings score right after that ball. `score.overs` is cricket notation: `4.2` is 4 overs and 2 balls.
 - `innings` keeps increasing while the demo loops: innings 3 is the first innings of game 2.
-- `commentary` is null until Phase 6.
+- `commentary` is null at first and filled in later: within about 20 s with AI, about 1 s without. `commentaryStatus` is `PENDING`,
+  `GENERATED` (AI) or `FALLBACK` (rules).
 
 `simulate` needs no body and bowls 1 ball unless `balls` (1 to 300) is given.
 
@@ -63,6 +68,22 @@ ball. Do not combine `/api/matches/{id}` with `/balls` for this, because a ball 
 `page` counts from 0 and `size` is 1 to 100. Fans with equal points share a rank, and the next rank is skipped: 1, 2, 2, 4. `you` is
 the caller's own row when a token is sent.
 
+## Chat
+
+    POST /api/matches/demo/chat   {"text":"What a fantastic six!"}
+
+- 1 to 300 characters. The answer and the live message carry `id`, `name`, `text` and `timestamp`, never the email.
+- 5 messages in any 10 seconds per fan, counted by all servers together. Blocked messages count too.
+- History is oldest first. `before` is a message id and `limit` is 1 to 100 (default 50).
+
+## Ask the Match
+
+    POST /api/matches/demo/ask   {"question":"Who is the top scorer?"}   ->   {"answer":"Arin Vale is the top scorer with ..."}
+
+Up to 200 characters. It covers the score, run rate, overs, target, wickets, last wicket, extras, top scorer, best bowler, most sixes and
+fours, one player's figures, a numbered over, the last over, the last ball, and who is batting or bowling. It uses the current innings unless
+the question says "first innings", "second innings", "previous innings" or "this game". Anything else gets "That information is not available".
+
 ## Errors
 
 Errors use RFC 9457 problem JSON. Validation errors add an `errors` object keyed by field.
@@ -76,4 +97,6 @@ Errors use RFC 9457 problem JSON. Validation errors add an `errors` object keyed
 | 403 | Signed in, but not allowed |
 | 404 | No such match |
 | 409 | Email already registered, over closed or already predicted, or the match is not simulated or not live |
+| 422 | Chat message blocked by moderation |
+| 429 | Too many attempts; wait for the `Retry-After` seconds |
 | 503 | Database unavailable; retry after the `Retry-After` seconds |
