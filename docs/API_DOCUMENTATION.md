@@ -7,9 +7,10 @@ This lists what is implemented now. The live version is at `/swagger-ui.html`, a
 | `GET /api/health` | Public | 200 `{"status":"ok"}` |
 | `GET /actuator/health/readiness` | Public | 200 `UP`, or 503 when the database is down |
 | `POST /api/auth/signup` | Public | 201 `{token, user}` |
-| `POST /api/auth/login` | Public | 200 `{token, user}` |
+| `POST /api/auth/login` | Public | 200 `{token, user}`; 401 wrong email or password; 429 too many failures |
 | `GET /api/matches` | Public | 200 array of matches, each with its current innings |
 | `GET /api/matches/{id}` | Public | 200 `{match, batting, bowling}` for the current innings |
+| `GET /api/matches/{id}/snapshot?balls=` | Public | 200 `{match, batting, bowling, balls}`, all from the same moment |
 | `GET /api/matches/{id}/balls?since=&limit=` | Public | 200 `{balls, hasMore}` |
 | `POST /api/matches/{id}/simulate?balls=` | ADMIN | 200 `{balls, hasMore}`: the balls just bowled |
 | `POST /api/matches/{id}/predictions` | Signed in | 201 the saved prediction |
@@ -22,6 +23,16 @@ This lists what is implemented now. The live version is at `/swagger-ui.html`, a
 Send the token as `Authorization: Bearer <token>`. It is valid for 2 hours.
 
 Signup needs `email`, `password` (8 to 72 characters, at most 72 bytes) and `name` (up to 60). A `role` field is ignored.
+
+After too many wrong passwords, login answers 429 with a `Retry-After` header in seconds, even if the next password is right.
+Only failures count: 5 in 5 minutes for an account from one address, and 50 in 15 minutes for an account or for an address.
+The answer is the same whether or not the account exists.
+
+## Snapshot
+
+Use it to open a match page: show it, then connect to `/ws` with `since` set to `match.lastSeq`. The last entry of `balls` is that same
+ball. Do not combine `/api/matches/{id}` with `/balls` for this, because a ball can be bowled between the two requests.
+`balls` is 1 to 500 (default 200).
 
 ## Balls
 

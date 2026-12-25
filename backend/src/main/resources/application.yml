@@ -28,6 +28,9 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Behind a reverse proxy, set to "native" so that the client's address is taken from the header that the proxy adds.
+  # Otherwise all fans share the proxy's address and one login limit. Without a proxy, leave it off: anyone can send it.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   error:
     include-message: never
     include-stacktrace: never
@@ -62,6 +65,10 @@ krikbuzz:
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+  login-limit:                     # failed logins only
+    account-from-address: { max: 5, window: 5m }    # normal typing mistakes; a stranger elsewhere cannot use it up
+    account: { max: 50, window: 15m }               # one account guessed from many addresses
+    address: { max: 50, window: 15m }               # one address guessing at many accounts
   realtime:
     ping-interval: 20s
     pong-timeout: 50s              # no pong for this long means the fan is gone

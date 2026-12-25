@@ -3,6 +3,7 @@ package com.krikbuzz.match;
 import com.krikbuzz.match.MatchViews.BallsView;
 import com.krikbuzz.match.MatchViews.MatchView;
 import com.krikbuzz.match.MatchViews.ScorecardView;
+import com.krikbuzz.match.MatchViews.SnapshotView;
 import com.krikbuzz.match.simulator.SimulatorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -37,6 +38,13 @@ public class MatchController {
     @GetMapping("/{id}")
     public ScorecardView scorecard(@PathVariable String id) {
         return reader.scorecard(id);
+    }
+
+    @Operation(summary = "Scorecard and latest balls from the same moment; follow the WebSocket from match.lastSeq")
+    @GetMapping("/{id}/snapshot")
+    public SnapshotView snapshot(@PathVariable String id,
+                                 @RequestParam(defaultValue = "200") @Min(1) @Max(500) int balls) {
+        return reader.snapshot(id, balls);
     }
 
     @Operation(summary = "Balls after a sequence number, oldest first; without 'since', the most recent balls")

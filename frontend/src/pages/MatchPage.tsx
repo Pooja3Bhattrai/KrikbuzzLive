@@ -23,21 +23,21 @@ function useWideScreen() {
 
 export function MatchPage() {
   const { id = '' } = useParams();
-  const { card, balls, status, error, leaderboard, retry } = useMatch(id);
+  const { snapshot, status, error, leaderboard, retry } = useMatch(id);
   const wide = useWideScreen();
   const [tab, setTab] = useState('live');
   const [scoredVersion, setScoredVersion] = useState(0);
   const onScored = useCallback(() => setScoredVersion((v) => v + 1), []);
 
   useEffect(() => {
-    if (!card) return;
-    const { battingTeam, runs, wickets } = card.match.innings;
+    if (!snapshot) return;
+    const { battingTeam, runs, wickets } = snapshot.match.innings;
     document.title = `${runs}/${wickets} ${battingTeam} | Krikbuzz Live`;
     return () => { document.title = 'Krikbuzz Live'; };
-  }, [card]);
+  }, [snapshot]);
 
   if (error) return <div className="mx-auto max-w-6xl px-4 py-10"><ErrorBox message={error} onRetry={retry} /></div>;
-  if (!card) {
+  if (!snapshot) {
     return (
       <div role="status" className="mx-auto grid max-w-6xl gap-4 px-4 py-6">
         <span className="sr-only">Loading the match</span>
@@ -46,22 +46,23 @@ export function MatchPage() {
     );
   }
 
+  const { match, balls } = snapshot;
   const fanZone = (
     <div className="grid gap-4">
-      <PredictPanel match={card.match} last={balls.at(-1)} scored={leaderboard} onScored={onScored} />
+      <PredictPanel match={match} last={balls.at(-1)} scored={leaderboard} onScored={onScored} />
       <LeaderboardPanel matchId={id} live={leaderboard} version={scoredVersion} />
     </div>
   );
   const tabs: Record<string, { label: string; content: ReactNode }> = {
     live: { label: 'Ball by ball', content: <Commentary balls={balls} /> },
-    card: { label: 'Scorecard', content: <ScorecardTables card={card} /> },
+    card: { label: 'Scorecard', content: <ScorecardTables card={snapshot} /> },
     ...(wide ? {} : { predict: { label: 'Predict', content: fanZone } }),
   };
   const active = tabs[tab] ? tab : 'live';
 
   return (
     <>
-      <Scoreboard card={card} balls={balls} status={status} />
+      <Scoreboard snapshot={snapshot} status={status} />
       <div className="mx-auto grid max-w-6xl items-start gap-4 px-4 py-4 lg:grid-cols-[1fr_22rem]">
         <div>
           <Tabs tabs={tabs} active={active} onChange={setTab} />

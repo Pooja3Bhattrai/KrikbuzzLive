@@ -20,6 +20,8 @@ export type Ball = {
   score: { runs: number; wickets: number; overs: string; legalBalls: number; runRate: number; target: number | null };
   commentary: string | null; commentaryStatus: string; timestamp: string;
 };
+/** One moment of a match: the last ball in the list is ball number match.lastSeq. */
+export type Snapshot = Scorecard & { balls: Ball[] };
 export type OverRef = { innings: number; over: number };
 export const BUCKETS = ['0-5', '6-10', '11+'] as const;
 export type Bucket = (typeof BUCKETS)[number];
@@ -75,8 +77,7 @@ export const api = {
   signup: (body: { email: string; password: string; name: string }) => request<Session>('/api/auth/signup', { method: 'POST', body }),
   login: (body: { email: string; password: string }) => request<Session>('/api/auth/login', { method: 'POST', body }),
   matches: () => request<Match[]>('/api/matches'),
-  scorecard: (id: string) => request<Scorecard>(match(id)),
-  latestBalls: (id: string, limit: number) => request<{ balls: Ball[] }>(`${match(id)}/balls?limit=${limit}`),
+  snapshot: (id: string, balls: number) => request<Snapshot>(`${match(id)}/snapshot?balls=${balls}`),
   leaderboard: (id: string, page: number, size: number) => request<Leaderboard>(`${match(id)}/leaderboard?page=${page}&size=${size}`),
   myPredictions: (id: string) => request<{ nextOver: OverRef | null; predictions: Prediction[] }>(`${match(id)}/predictions?limit=30`),
   predict: (id: string, body: OverRef & { bucket: Bucket }) => request<Prediction>(`${match(id)}/predictions`, { method: 'POST', body }),

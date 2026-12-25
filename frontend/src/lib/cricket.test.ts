@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from 'vitest';
-import type { Ball, Scorecard } from './api';
-import { applyBall, bucketOf, chip, describe, displayStatus, groupOvers, inningsLabel, nextOpenOver } from './cricket';
+import type { Ball, Snapshot } from './api';
+import { advance, bucketOf, chip, describe, displayStatus, groupOvers, inningsLabel, nextOpenOver } from './cricket';
 
 const ball = (over: Omit<Partial<Ball>, 'score'> & { score?: Partial<Ball['score']> } = {}): Ball => ({
   id: 1, matchId: 'demo', seq: 1, innings: 1, over: 1, ball: 1, deliveryType: 'LEGAL', legal: true, runs: 0, batterRuns: 0,
@@ -8,33 +8,52 @@ const ball = (over: Omit<Partial<Ball>, 'score'> & { score?: Partial<Ball['score
   battingTeam: 'A', commentary: null, commentaryStatus: 'PENDING', timestamp: '', ...over,
   score: { runs: 0, wickets: 0, overs: '0.1', legalBalls: 1, runRate: 0, target: null, ...over.score },
 });
-const card: Scorecard = {
+const start: Snapshot = {
   match: { id: 'demo', title: '', venue: '', teamA: 'A', teamB: 'B', oversPerInnings: 20, status: 'LIVE', simulated: true, lastSeq: 0,
     innings: { number: 1, battingTeam: 'A', bowlingTeam: 'B', runs: 0, wickets: 0, overs: '0.0', legalBalls: 0, extras: 0, runRate: 0, target: null, status: 'LIVE' } },
-  batting: [], bowling: [],
+  batting: [], bowling: [], balls: [],
 };
 
-group('applyBall', () => {
+group('advance', () => {
   it('credits batter and bowler', () => {
-    const next = applyBall(card, ball({ runs: 4, batterRuns: 4, score: { runs: 4 } }))!;
+    const next = advance(start, ball({ runs: 4, batterRuns: 4, score: { runs: 4 } }))!;
     expect(next.batting[0]).toMatchObject({ name: 'Asha', runs: 4, balls: 1, fours: 1, atCrease: true });
     expect(next.bowling).toEqual([{ name: 'Cara', overs: '0.1', runs: 4, wickets: 0 }]);
     expect(next.match.innings.runs).toBe(4);
   });
   it('a wide is not a ball faced but is charged to the bowler', () => {
-    const next = applyBall(card, ball({ deliveryType: 'WIDE', legal: false, runs: 1, extras: 1 }))!;
+    const next = advance(start, ball({ deliveryType: 'WIDE', legal: false, runs: 1, extras: 1 }))!;
     expect(next.batting[0]).toMatchObject({ runs: 0, balls: 0 });
     expect(next.bowling[0]).toMatchObject({ overs: '0.0', runs: 1 });
   });
   it('byes are not charged and a run out is not the bowler\'s wicket', () => {
-    const next = applyBall(card, ball({ runs: 1, extras: 1, wicket: true, dismissalType: 'RUN_OUT', dismissedPlayer: 'Ben' }))!;
+    const next = advance(start, ball({ runs: 1, extras: 1, wicket: true, dismissalType: 'RUN_OUT', dismissedPlayer: 'Ben' }))!;
     expect(next.bowling[0]).toMatchObject({ overs: '0.1', runs: 0, wickets: 0 });
     expect(next.batting.find((b) => b.name === 'Ben')).toMatchObject({ out: true, atCrease: false });
   });
-  it('ignores a ball the card already includes and asks for a new card in a new innings', () => {
-    const next = applyBall(card, ball({ seq: 5, runs: 1, batterRuns: 1 }))!;
-    expect(applyBall(next, ball({ seq: 5, runs: 1, batterRuns: 1 }))).toBe(next);
-    expect(applyBall(next, ball({ seq: 6, innings: 2 }))).toBeNull();
+  it('ignores a ball that is already included', () => {
+    const next = advance(start, ball({ runs: 1, batterRuns: 1 }))!;
+    expect(advance(next, ball({ runs: 1, batterRuns: 1 }))).toBe(next);
+  });
+  it('refuses to guess when a ball is missing', () => {
+    // Regression: ball 5 used to be added to a card that ended at ball 0, and balls 1 to 4 were never counted.
+    expect(advance(start, ball({ seq: 5 }))).toBeNull();
+    expect(advance(start, ball({ innings: 3 }))).toBeNull();
+  });
+  it('keeps the score, the figures and the ball list at the same ball', () => {
+    const next = advance(start, ball({ runs: 4, batterRuns: 4, score: { runs: 4 } }))!;
+    expect(next.match.lastSeq).toBe(1);
+    expect(next.balls.map((b) => b.seq)).toEqual([1]);
+    expect(start.balls).toEqual([]); // the old snapshot is untouched
+  });
+  it('starts a clean card with the first ball of the next innings', () => {
+    const first = advance(start, ball({ runs: 4, batterRuns: 4, score: { runs: 4 } }))!;
+    const next = advance(first, ball({ seq: 2, innings: 2, battingTeam: 'B', batter: 'Dan', nonStriker: 'Eve', bowler: 'Asha',
+      deliveryType: 'WIDE', legal: false, runs: 1, extras: 1, score: { runs: 1, legalBalls: 0, overs: '0.0', target: 5 } }))!;
+    expect(next.match.innings).toMatchObject({ number: 2, battingTeam: 'B', bowlingTeam: 'A', runs: 1, extras: 1, target: 5 });
+    expect(next.batting.map((b) => b.name)).toEqual(['Dan', 'Eve']);
+    expect(next.bowling).toEqual([{ name: 'Asha', overs: '0.0', runs: 1, wickets: 0 }]);
+    expect(next.balls).toHaveLength(2);
   });
 });
 

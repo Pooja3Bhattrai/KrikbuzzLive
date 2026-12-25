@@ -21,6 +21,9 @@ public final class MatchViews {
 
     public record ScorecardView(MatchView match, List<BatterView> batting, List<BowlerView> bowling) { }
 
+    /** One moment of a match. Its version is match.lastSeq, and the last entry of balls is that same ball. */
+    public record SnapshotView(MatchView match, List<BatterView> batting, List<BowlerView> bowling, List<BallView> balls) { }
+
     /** The score immediately after a ball. */
     public record ScoreView(int runs, int wickets, String overs, int legalBalls, BigDecimal runRate, Integer target) { }
 

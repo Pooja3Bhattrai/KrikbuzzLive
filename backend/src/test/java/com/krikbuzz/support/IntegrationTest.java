@@ -3,12 +3,14 @@ package com.krikbuzz.support;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -24,6 +26,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
         "krikbuzz.jwt.secret=" + IntegrationTest.JWT_SECRET,
         "krikbuzz.admin.email=" + IntegrationTest.ADMIN_EMAIL,
         "krikbuzz.admin.password=" + IntegrationTest.ADMIN_PASSWORD,
+        "spring.data.redis.database=1", // a running application uses 0
         "krikbuzz.simulator.enabled=false", // tests decide when balls are bowled
         "krikbuzz.predictions.auto-score=false", // and when overs are scored
         "spring.datasource.hikari.connection-init-sql=SET lock_timeout = '10s'" // a lock bug fails a test, not freezes it
@@ -39,6 +42,7 @@ public abstract class IntegrationTest {
 
     @Autowired protected MockMvc mvc;
     @Autowired protected JdbcTemplate jdbc;
+    @Autowired private StringRedisTemplate redis;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -89,6 +93,15 @@ public abstract class IntegrationTest {
                 if (attempt == 5) throw e;
             }
         }
+    }
+
+    protected Set<String> rateLimitKeys() {
+        return redis.keys("krikbuzz:limit:*");
+    }
+
+    /** Counters outlive a test. Tests use database 1, so a running application is not affected. */
+    protected void clearRateLimits() {
+        redis.delete(rateLimitKeys());
     }
 
     /** Loads the real demo match, using the same script as production. */

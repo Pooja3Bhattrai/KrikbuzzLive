@@ -39,7 +39,7 @@ A JWT is **signed, not encrypted**. Anyone can read it, so nothing secret goes i
   plus revocable refresh tokens.
 - A changed role takes effect at the next login.
 - Signup reveals whether an email is registered. Hiding that needs email verification.
-- Login has no attempt limit yet. It arrives with the Redis rate limiter in Phase 5.
+- Failed logins are limited in `LoginGuard`; the story is in [DEBUGGING_LOG.md](DEBUGGING_LOG.md).
 
 ### Rebuild it yourself
 
@@ -187,14 +187,14 @@ Write `submit` from memory. Then move the lock below the check and describe, ste
 ### Read the code in this order
 
 1. `lib/feed.ts`: the live connection. Plain TypeScript, no React.
-2. `lib/cricket.ts`: `applyBall` turns the old scorecard and one ball into the new scorecard.
+2. `lib/cricket.ts`: `advance` turns the old snapshot and one ball into the new snapshot.
 3. `lib/useMatch.ts`: joins the two. Load over REST first, then follow over WebSocket.
 4. `pages/MatchPage.tsx`: decides where things go. It contains no cricket and no networking.
 5. `e2e/site.spec.ts`: a real browser loses its connection and must still show every ball once.
 
 ### Snapshot, then stream
 
-The page first asks "what is the score now?" (REST), then says "tell me everything after ball 412" (WebSocket with `since=412`).
+The page first asks "what is the match like now?" (one REST request, `/snapshot`), then says "tell me everything after ball 412" (WebSocket with `since=412`).
 Balls bowled between the two requests are not lost, because the server replays everything after 412.
 
 ### Three ways a connection dies

@@ -1,4 +1,4 @@
-import type { Ball, Bowler, Bucket, Match, OverRef, Prediction, Scorecard } from './api';
+import type { Ball, Bowler, Bucket, Match, OverRef, Prediction, Scorecard, Snapshot } from './api';
 import { BUCKETS } from './api';
 
 /** Pure functions: the same input always gives the same output. Tested in cricket.test.ts. */
@@ -41,11 +41,39 @@ export function inningsLabel(number: number) {
   return { game: Math.ceil(number / 2), half: number % 2 === 1 ? '1st innings' : '2nd innings' };
 }
 
-/** Adds a live ball to the scorecard, or returns null if it belongs to another innings and a fresh card is needed. */
-export function applyBall(card: Scorecard, ball: Ball): Scorecard | null {
+const BALLS_KEPT = 400; // about three innings
+
+/**
+ * Moves the whole page forward by one ball: score, batting, bowling and ball list together, never one without the others.
+ * Returns null if this ball does not directly follow the snapshot. Guessing would make the figures wrong until the end of
+ * the innings, so the caller must load a new snapshot instead.
+ */
+export function advance(now: Snapshot, ball: Ball): Snapshot | null {
+  const { number } = now.match.innings;
+  if (ball.seq <= now.match.lastSeq) return now; // already included
+  if (ball.seq !== now.match.lastSeq + 1 || ball.innings < number || ball.innings > number + 1) return null;
+  const card = ball.innings === number ? now : nextInnings(now, ball);
+  return { ...applyBall(card, ball), balls: [...now.balls, ball].slice(-BALLS_KEPT) };
+}
+
+/** An empty card for the innings that this ball starts. No request needed, so an innings break causes no rush on the server. */
+function nextInnings({ match }: Scorecard, first: Ball): Scorecard {
+  return {
+    match: {
+      ...match,
+      innings: {
+        number: first.innings, battingTeam: first.battingTeam,
+        bowlingTeam: first.battingTeam === match.teamA ? match.teamB : match.teamA,
+        runs: 0, wickets: 0, overs: '0.0', legalBalls: 0, extras: 0, runRate: 0, target: first.score.target, status: 'LIVE',
+      },
+    },
+    batting: [],
+    bowling: [],
+  };
+}
+
+function applyBall(card: Scorecard, ball: Ball): Scorecard {
   const innings = card.match.innings;
-  if (ball.innings !== innings.number) return null;
-  if (ball.seq <= card.match.lastSeq) return card; // the card was read after this ball
 
   const batting = card.batting.map((b) => ({ ...b, atCrease: false, onStrike: false }));
   for (const name of [ball.batter, ball.nonStriker]) {

@@ -11,13 +11,14 @@ One Spring Boot application, split into packages by feature. Each feature owns i
 | `common` | Error format, health, shared configuration | Built |
 | `user` | Accounts and profile | Built |
 | `auth` | Signup, login, tokens, access rules, first admin | Built |
+| `ratelimit` | Sliding-window limits shared through Redis; used by login, next by chat | Built |
 | `match` | Matches, ball ingestion, reads | Built |
 | `match.scoring` | Cricket rules as pure Java: no Spring, database or clock | Built |
 | `match.simulator` | Generates balls for simulated matches | Built |
 | `realtime` | WebSocket connections, replay, Redis signals | Built |
 | `prediction` | Predictions, scoring, leaderboard | Built |
 | `frontend/` | React website: home, match centre, predictions, leaderboard, accounts | Built |
-| `chat` | Chat, rate limiting, moderation | Phase 5 |
+| `chat` | Chat, moderation | Phase 5 |
 | `ai` | Provider abstraction, commentary, Ask the Match, summaries | Phase 6 |
 
 **Why not microservices?** Storing a ball, updating the score and locking an over must succeed or fail together.
@@ -58,7 +59,12 @@ Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLO
 | Raw WebSocket, not STOMP | The required URL and message format are plain JSON | We write our own heartbeat and replay |
 | One virtual thread per connection | Simple blocking code instead of async callbacks | On Java 21 a virtual thread can pin an OS thread inside `synchronized` |
 | React + Vite, not Next.js | A live, logged-in screen gains little from server rendering | Weaker SEO |
-| The browser updates the scoreboard from each ball (`applyBall`) instead of asking the server | One small message per ball, no request per fan per ball | A little arithmetic exists in two languages; a browser test compares the result with the server's |
+| The browser updates the scoreboard from each ball (`advance`) instead of asking the server | One small message per ball, no request per fan per ball | A little arithmetic exists in two languages; a browser test compares the result with the server's |
+| The page loads one `/snapshot`, not a scorecard plus a ball list | Every figure is from the same ball, and `match.lastSeq` is its version | One larger response (200 balls) on first load |
+| The simulator has its own thread; scoring has one thread and a queue of one | Catching up on predictions cannot delay a ball, and work cannot pile up | A server scores one over at a time; another server can take the next |
+| Rate limits use a sliding window in a Redis script | "5 in 10 s" holds for any 10 s, and all servers count together | Stores one entry per attempt, so it suits small limits |
+| Failed logins have three limits: account from one address (5 in 5 min), account (50 in 15 min), address (50 in 15 min) | Each closes the gap the others leave; a stranger's guesses do not lock the owner out | An attacker with many addresses can still block one account for up to 15 min |
+| If Redis is down, each server limits logins from its own memory | Neither "nobody can log in" nor "no limit at all" | With N servers an attacker gets N times the guesses |
 | The login token is kept in `localStorage` | Simple, survives a reload, and needs no CSRF protection | Injected script could read it. React escapes all text and the token lives 2 h; an `HttpOnly` cookie would be safer |
 | Demo innings numbers never reset | Sequence and prediction keys stay unique while the match loops | The UI must turn innings 7 into "game 4, first innings" |
 
@@ -77,7 +83,7 @@ Reconnection, failures and measurements are in [WEBSOCKET_FLOW.md](WEBSOCKET_FLO
 3. WebSocket, reconnect, Redis fan-out across two instances **(done)**
 4. Predictions and leaderboard **(done)**
    Website **(done, brought forward from step 7; chat and AI screens come with their backends)**
-5. Chat, rate limiting, moderation
+5. Chat and moderation (the shared rate limiter is **done**)
 6. AI commentary, Ask the Match, innings summary
 7. Frontend
 8. Docker Compose, end-to-end and load tests, scalability report

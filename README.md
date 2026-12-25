@@ -32,4 +32,5 @@ Docker. That path has not been run yet.
 ## Documentation
 
 [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE_DESIGN.md) · [API](docs/API_DOCUMENTATION.md) ·
-[WebSocket](docs/WEBSOCKET_FLOW.md) · [Learning guide](docs/LEARNING_GUIDE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[WebSocket](docs/WEBSOCKET_FLOW.md) · [Learning guide](docs/LEARNING_GUIDE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) ·
+[Debugging log](docs/DEBUGGING_LOG.md)

@@ -1,5 +1,6 @@
 package com.krikbuzz.match.simulator;
 
+import com.krikbuzz.common.SchedulingConfig;
 import com.krikbuzz.match.MatchRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +23,7 @@ public class SimulatorScheduler {
         this.simulator = simulator;
     }
 
-    @Scheduled(fixedDelay = 200)
+    @Scheduled(fixedDelay = 200, scheduler = SchedulingConfig.SIMULATOR)
     void tick() {
         try {
             matches.findLiveSimulatedIds().forEach(simulator::bowlIfDue);

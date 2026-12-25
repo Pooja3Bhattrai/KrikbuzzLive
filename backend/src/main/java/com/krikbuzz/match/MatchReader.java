@@ -9,6 +9,7 @@ import com.krikbuzz.match.MatchViews.InningsView;
 import com.krikbuzz.match.MatchViews.MatchView;
 import com.krikbuzz.match.MatchViews.ScoreView;
 import com.krikbuzz.match.MatchViews.ScorecardView;
+import com.krikbuzz.match.MatchViews.SnapshotView;
 import com.krikbuzz.match.scoring.Score;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -96,6 +97,16 @@ public class MatchReader {
                         new Score(0, 0, rs.getInt("legal_balls"), 0).overs(), rs.getInt("runs"), rs.getInt("wickets")))
                 .list();
         return new ScorecardView(match, batting, bowling);
+    }
+
+    /**
+     * The scorecard and the latest balls from one moment. As two requests, a ball bowled in between would be in the
+     * list but missing from the batting and bowling figures. REPEATABLE READ gives every query here the same view.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public SnapshotView snapshot(String matchId, int balls) {
+        ScorecardView card = scorecard(matchId);
+        return new SnapshotView(card.match(), card.batting(), card.bowling(), balls(matchId, null, balls).balls());
     }
 
     /**

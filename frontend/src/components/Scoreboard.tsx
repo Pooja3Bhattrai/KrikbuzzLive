@@ -1,4 +1,4 @@
-import type { Ball, Scorecard } from '../lib/api';
+import type { Snapshot } from '../lib/api';
 import { describe, inningsLabel } from '../lib/cricket';
 import type { MatchState } from '../lib/useMatch';
 import { BallChip, LiveBadge } from './ui';
@@ -13,13 +13,15 @@ function Connection({ status }: { status: MatchState['status'] }) {
   return <span className="rounded bg-[#fbeecb] px-2 py-0.5 text-sm font-semibold text-extra">{text}</span>;
 }
 
-export function Scoreboard({ card, balls, status }: { card: Scorecard; balls: Ball[]; status: MatchState['status'] }) {
-  const { match, batting, bowling } = card;
+export function Scoreboard({ snapshot, status }: { snapshot: Snapshot; status: MatchState['status'] }) {
+  const { match, batting, bowling, balls } = snapshot;
   const innings = match.innings;
-  const last = balls.at(-1);
+  // Between innings the newest ball still belongs to the previous one, so it must not appear under the new score.
+  const newest = balls.at(-1);
+  const last = newest?.innings === innings.number ? newest : undefined;
   const label = inningsLabel(innings.number);
-  const thisOver = balls.filter((b) => last && b.innings === last.innings && b.over === last.over);
-  const bowler = last && last.innings === innings.number ? bowling.find((b) => b.name === last.bowler) : undefined;
+  const thisOver = balls.filter((b) => b.innings === last?.innings && b.over === last.over);
+  const bowler = last && bowling.find((b) => b.name === last.bowler);
   const runsNeeded = innings.target === null ? null : innings.target - innings.runs;
   const ballsLeft = match.oversPerInnings * 6 - innings.legalBalls;
 
@@ -35,7 +37,7 @@ export function Scoreboard({ card, balls, status }: { card: Scorecard; balls: Ba
             <span key={`${innings.runs}/${innings.wickets}`} data-testid="score" className="animate-bump text-7xl tabular-nums sm:text-8xl">
               {innings.runs}/{innings.wickets}
             </span>
-            <span className="text-3xl text-mint tabular-nums">{innings.overs} ov</span>
+            <span data-testid="overs" className="text-3xl text-mint tabular-nums">{innings.overs} ov</span>
           </p>
           <p className="mt-2 text-mint">
             {label.half} v {innings.bowlingTeam}, game {label.game}. Run rate {innings.runRate.toFixed(2)}
@@ -72,7 +74,7 @@ export function Scoreboard({ card, balls, status }: { card: Scorecard; balls: Ba
       </div>
       {/* Every ball would flood a screen reader, so only wickets are spoken. */}
       <p aria-live="polite" className="sr-only">
-        {last?.wicket ? `${describe(last)}. ${last.battingTeam} ${last.score.runs} for ${last.score.wickets}.` : ''}
+        {newest?.wicket ? `${describe(newest)}. ${newest.battingTeam} ${newest.score.runs} for ${newest.score.wickets}.` : ''}
       </p>
     </section>
   );

@@ -78,6 +78,51 @@ test('a dropped connection loses no ball and repeats none', async ({ page }) => 
   expect(shown).toContain(atDrop + 1);
 });
 
+/** Everything the page says about the current innings, read in one go so that no ball can land in between. */
+const readCard = (page: Page) => page.evaluate(() => {
+  const rows = (caption: string) => [...document.querySelectorAll('table')]
+    .find((t) => t.caption?.textContent?.endsWith(caption))!.querySelectorAll('tbody tr');
+  const cells = (row: Element) => [...row.children].map((c) => c.textContent ?? '');
+  const batting = [...rows('batting')].map(cells);
+  const [runs, wickets] = document.querySelector('[data-testid=score]')!.textContent!.split('/').map(Number);
+  const [overs, balls] = document.querySelector('[data-testid=overs]')!.textContent!.split(' ')[0]!.split('.').map(Number);
+  const bowled = [...rows('bowling')].map((r) => cells(r)[1]!.split('.').map(Number));
+  return {
+    runs, wickets, legalBalls: overs! * 6 + balls!,
+    battingAndExtras: batting.reduce((sum, r) => sum + Number(r[1]), 0),
+    out: batting.filter((r) => /out$/.test(r[0]!) && !/not out$/.test(r[0]!)).length,
+    bowled: bowled.reduce((sum, [o, b]) => sum + o! * 6 + b!, 0),
+  };
+});
+
+async function expectConsistentCard(page: Page, times: number) {
+  for (let i = 0; i < times; i++) {
+    const card = await readCard(page);
+    expect({ runs: card.battingAndExtras, wickets: card.out, legalBalls: card.bowled })
+      .toEqual({ runs: card.runs, wickets: card.wickets, legalBalls: card.legalBalls });
+    await page.waitForTimeout(100);
+  }
+}
+
+test('batting, bowling and extras always add up to the score, however slow the first load is', async ({ page }) => {
+  // Regression: the scorecard and the ball list were two requests, and balls bowled between them were never counted.
+  await page.route(/balls\?limit|snapshot/, async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await page.goto('/match/demo');
+  await page.getByRole('tab', { name: 'Scorecard' }).click();
+  await expectConsistentCard(page, 30);
+
+  // Straight through the end of an innings: 130 balls in one burst are more than the 120 of a full innings.
+  const login = await page.request.post('/api/auth/login', { data: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD } });
+  const { token } = await login.json();
+  const burst = page.request.post('/api/matches/demo/simulate?balls=130', { headers: { Authorization: `Bearer ${token}` } });
+  await expectConsistentCard(page, 30);
+  expect((await burst).ok()).toBe(true);
+  await expectConsistentCard(page, 10);
+});
+
 test('sign up, predict, get points, log out and in again', async ({ page }) => {
   const email = await signUp(page);
   const phone = test.info().project.name === 'phone';
@@ -121,4 +166,16 @@ test('signup explains a refused email, and unknown pages and matches say so', as
   await expect(page.getByRole('alert')).toBeVisible();
   await page.goto('/nowhere');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+});
+
+test('too many wrong passwords: the page says when to try again', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(`nobody-${crypto.randomUUID()}@example.com`);
+  await page.getByLabel('Password').fill('wrong-password');
+  for (let i = 0; i < 6; i++) {
+    const answered = page.waitForResponse(/auth\/login/);
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await answered;
+  }
+  await expect(page.getByRole('alert')).toHaveText('Too many attempts. Try again in 5 minutes.');
 });

@@ -10,6 +10,7 @@ import com.krikbuzz.common.ApiException;
 import com.krikbuzz.match.MatchViews.BallView;
 import com.krikbuzz.match.MatchViews.BatterView;
 import com.krikbuzz.match.MatchViews.BowlerView;
+import com.krikbuzz.match.MatchViews.SnapshotView;
 import com.krikbuzz.match.scoring.Delivery;
 import com.krikbuzz.match.scoring.Dismissal;
 import com.krikbuzz.match.simulator.SimulatorService;
@@ -110,6 +111,44 @@ class MatchEngineIT extends IntegrationTest {
         assertThat(card.batting().stream().filter(BatterView::onStrike).count()).isEqualTo(1);
         long byes = count("SELECT coalesce(sum(bye_runs + leg_bye_runs), 0) FROM balls WHERE innings_number = " + innings.number());
         assertThat(card.bowling().stream().mapToLong(BowlerView::runs).sum() + byes).isEqualTo(innings.runs());
+    }
+
+    /** Regression: with separate reads, a ball bowled in between was in the list but not in the figures. */
+    @Test
+    void snapshotsTakenDuringPlayAlwaysAgreeWithThemselves() throws Exception {
+        ingest(Delivery.runs(1));
+        try (var bowler = Executors.newSingleThreadExecutor()) {
+            Future<Long> bowling = bowler.submit(() -> simulator.bowlNow("demo", 400)); // several innings
+            int taken = 0;
+            while (!bowling.isDone() || taken == 0) {
+                SnapshotView now = reader.snapshot("demo", 200);
+                var innings = now.match().innings();
+                var balls = now.balls().stream().filter(b -> b.innings() == innings.number()).toList();
+                assertThat(now.balls().getLast().seq()).as("version").isEqualTo(now.match().lastSeq());
+                assertThat(balls.stream().mapToInt(BallView::runs).sum()).as("runs in the list").isEqualTo(innings.runs());
+                assertThat(now.batting().stream().mapToInt(BatterView::runs).sum() + innings.extras())
+                        .as("batting plus extras").isEqualTo(innings.runs());
+                assertThat(now.batting().stream().filter(BatterView::out).count()).as("wickets").isEqualTo(innings.wickets());
+                assertThat(now.bowling().stream().map(b -> b.overs().split("\\."))
+                        .mapToInt(o -> Integer.parseInt(o[0]) * 6 + Integer.parseInt(o[1])).sum())
+                        .as("legal balls bowled").isEqualTo(innings.legalBalls());
+                taken++;
+            }
+            bowling.get();
+            assertThat(taken).as("snapshots taken during play").isGreaterThan(20);
+        }
+    }
+
+    @Test
+    void snapshotIsPublicAndUsesTheSameShapes() throws Exception {
+        ingest(Delivery.runs(4));
+        mvc.perform(get("/api/matches/demo/snapshot?balls=5")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.match.lastSeq").value(1))
+                .andExpect(jsonPath("$.batting[0].runs").value(4))
+                .andExpect(jsonPath("$.bowling[0].overs").value("0.1"))
+                .andExpect(jsonPath("$.balls[0].seq").value(1));
+        mvc.perform(get("/api/matches/nope/snapshot")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/matches/demo/snapshot?balls=501")).andExpect(status().isBadRequest());
     }
 
     @Test

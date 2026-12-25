@@ -20,3 +20,6 @@
 | The website says the server is not responding properly | The API is not running. Run `./dev.sh run` in another terminal. |
 | `Port 5173 is already in use` | The website is already running. Open it, or stop the other one with Ctrl+C. |
 | `./dev.sh e2e` fails to start | Read `.tools/e2e.log`. Ports 8090, 5174 and 6390 must be free. |
+| Login answers 429 | Too many wrong passwords. Wait for the time shown. On your own machine you can clear it: `redis-cli -p 6380 --scan --pattern 'krikbuzz:limit:*' \| xargs redis-cli -p 6380 del` |
+| Behind a proxy, many fans get 429 at once | They share the proxy's address. Set `FORWARD_HEADERS_STRATEGY=native`, and only when a proxy is really in front. |
+| The match page shows an error after an update | The website is newer than the running API. Restart `./dev.sh run`. |
