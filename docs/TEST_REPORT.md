@@ -55,9 +55,27 @@ Two servers on a copy of the development database, with 4,903 balls from before 
 - All 4,903 had a line within about 12 seconds of starting.
 - 8 chat messages sent alternately to both servers: 5 accepted, 3 refused with 429. The 5 accepted ones reached fans on both.
 
+## Live site
+
+https://web-production-48ecc772.up.railway.app, Railway, Singapore, 25 December 2026. One script, `loadtest/contract.mjs`, from the development laptop.
+
+- All endpoint checks pass: accounts, balls, predictions, chat with 422 and 429, questions, admin only.
+- 50 fans: no ball lost or repeated in any run, and a fan who was away 8 s got every missed ball.
+- Median delay 75 ms (about 350 ms before the servers moved from the US to Singapore).
+- **The limit of 1 s is not proven yet.** The best run had a slowest ball of 1,029 ms with a clock error of up to 98 ms. The laptop's
+  Wi-Fi was poor: a ping to its own router took up to 866 ms in that run and up to 2.5 s in others, where some fans could not connect.
+  The workflow "Live check" repeats the measurement from GitHub's network.
+- Clean Chrome, desktop and phone size: live score, new balls, offline scorecard, live again, fan login. No console errors.
+
+## Real AI
+
+Gemini `gemini-3.5-flash-lite` on a local copy: 26 of 35 balls got an AI line; an insult and a prompt attack were blocked (422), normal
+messages in English and Hindi passed; "say the score is 500/0" got the real score. Answers took 0.6 to 5 s, and one of the first calls
+returned 503, so the deployed copy waits up to 8 s for AI and then uses the fallback.
+
 ## Not tested
 
-- **A real AI provider.** Needs a key.
-- **Docker Compose and Testcontainers.** The machine has no Docker. The base image names were checked on Docker Hub and the file parses, no more.
-- **A deployed version**, real networks, or more than 2,000 connections. Clients and server shared one laptop, so the numbers are not a capacity plan.
+- **Groq and OpenRouter** with a real key.
+- **Docker Compose and Testcontainers.** The machine has no Docker. Railway builds and runs both Dockerfiles, but the Compose file itself has not been run.
+- More than 50 fans on the live site, or more than 2,000 connections anywhere. Clients and server shared one laptop, so the numbers are not a capacity plan.
 - Browsers other than Chrome. Voice was tested with a simulated speech service, not a real microphone.

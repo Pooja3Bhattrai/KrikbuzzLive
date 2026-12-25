@@ -2,28 +2,28 @@
 
 Checked on 2026-12-25 against the official Round 2 brief (21 to 27 December 2026).
 
-**Mandatory items count only if they work on the live link, and there is no live link yet.** "Done" below means built and tested locally.
-After deployment, run `node loadtest/contract.mjs <live link>` and open the site in a private window.
+**Mandatory items count only if they work on the live link, which is https://web-production-48ecc772.up.railway.app
+("Done" below means built and tested locally.)** Check it with `node loadtest/contract.mjs https://web-production-48ecc772.up.railway.app`.
 
 | Item | Points | Local status | Open |
 |---|---|---|---|
 | M1 Accounts, fan and admin | 10 | Done | |
 | M2 Live feed, `seq`, correct scorecard | 12 | Done | |
-| M3 Realtime within 1 s, replay after reconnect | 20 | Done: 50 fans, slowest 35 ms | Measure on the live link |
+| M3 Realtime within 1 s, replay after reconnect | 20 | Done: 50 fans, slowest 35 ms | Live: 50 fans, nothing lost, median 75 ms; the slowest ball must be measured on a good network |
 | M4 Predictions and leaderboard | 15 | Done | |
 | M5 Chat, 5 per 10 s, moderation with 422 | 10 | Done with rules | AI moderation needs a key |
 | M6 Commentary for every ball, Ask the Match | 18 | Done with rules | AI commentary needs a key with enough quota |
 | M7 Phone, loading, empty and error states, keyboard | 15, with tests, documents and commits | Done | No screen reader was used |
 | G1 Two servers through Redis | | Done | |
 | G2 Innings summary, three highlights | | Done | |
-| Bonus: PWA with an offline scorecard | 30 for any one | Done | Must work on the live link (needs HTTPS) |
+| Bonus: PWA with an offline scorecard | 30 for any one | Done | Works on the live link, desktop and phone |
 | Bonus: Ask by voice | same 30 | Done | Try it with a real microphone |
 
 | Before submitting | Status |
 |---|---|
 | Repository public, created after 21 December | Yes, 25 December |
 | No secrets in files or history | Searched, none found |
-| Live link opens in a private window | **Not deployed** |
+| Live link opens in a private window | Yes, checked in a clean browser on desktop and phone |
 | README: setup, `.env.example`, test logins, feature status, AI usage log | Yes |
 | ARCHITECTURE.md: diagram, data model, trade-offs | Yes |
 | Endpoint names unchanged | Checked by `contract.mjs` |

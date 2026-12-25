@@ -2,7 +2,7 @@
 
 A real-time cricket match centre: live scores, over predictions, fan chat and grounded AI answers.
 
-**Live link:** not deployed yet.
+**Live link:** https://web-production-48ecc772.up.railway.app
 
 Built for a full-stack assessment. The `demo` match never stops: a ball about every 2.5 seconds, scored, stored and pushed to every fan.
 
@@ -20,9 +20,9 @@ Built for a full-stack assessment. The `demo` match never stops: a ball about ev
 | Several API servers, joined by Redis Pub/Sub | Working, tested with two |
 | Bonus: installable app whose last scorecard opens offline | Working, tested |
 | Bonus: Ask the Match by voice, answered aloud (where the browser supports it) | Working, tested with a simulated microphone |
-| AI through Gemini, Groq or OpenRouter | Built and tested against a local stand-in server. **Not yet run with a real key** |
-| Docker Compose | Written. **Not yet run: the development machine has no Docker** |
-| Deployment | Not deployed yet |
+| AI through Gemini, Groq or OpenRouter | Working with a real Gemini key: commentary, moderation and rewording. Groq and OpenRouter tested against a stand-in server only |
+| Docker | Both images are built and run by Railway. The Compose file is **not yet run**: the development machine has no Docker |
+| Deployment | Live on Railway (Singapore): website, API, PostgreSQL, Redis |
 
 Without an AI key everything still works: commentary, moderation and answers use rules instead. See [AI architecture](docs/AI_ARCHITECTURE.md).
 

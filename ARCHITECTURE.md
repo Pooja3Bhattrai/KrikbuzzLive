@@ -146,5 +146,5 @@ The bigger the audience, the more these matter: [SCALABILITY.md](docs/SCALABILIT
 ## Still open
 
 - No limit on signups or on WebSocket connections per address.
-- Docker Compose has not been run, and there is no continuous integration yet.
+- Docker Compose has not been run. Tests are started by hand; GitHub only runs the check of the live site.
 - Spring Boot 3.5 no longer gets free updates.
