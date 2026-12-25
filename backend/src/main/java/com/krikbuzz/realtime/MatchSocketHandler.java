@@ -2,10 +2,12 @@ package com.krikbuzz.realtime;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -18,7 +20,7 @@ import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 /** Connection lifecycle: starts a FanConnection when a socket opens and stops it when the socket closes. */
 @Component
 public class MatchSocketHandler extends AbstractWebSocketHandler {
-    private record Running(FanConnection connection, Future<?> task) { }
+    private record Running(String matchId, FanConnection connection, Future<?> task) { }
 
     private static final int MAX_INBOUND_BYTES = 1024; // fans only listen
     /** Tomcat's setting for how long one blocking send may take. */
@@ -46,7 +48,7 @@ public class MatchSocketHandler extends AbstractWebSocketHandler {
         long since = (Long) session.getAttributes().get(MatchHandshake.SINCE);
         var connection = new FanConnection(session, feeds.open(matchId), since, properties);
         // compute() makes "start and register" one step, so a very early close still finds the entry.
-        connections.compute(session.getId(), (id, none) -> new Running(connection, threads.submit(connection)));
+        connections.compute(session.getId(), (id, none) -> new Running(matchId, connection, threads.submit(connection)));
     }
 
     @Override
@@ -63,6 +65,11 @@ public class MatchSocketHandler extends AbstractWebSocketHandler {
         if (running != null) {
             running.task().cancel(true); // wakes the thread if it is waiting for a ball
         }
+    }
+
+    /** Matches that somebody connected to this server is watching. */
+    public Set<String> watchedMatches() {
+        return connections.values().stream().map(Running::matchId).collect(Collectors.toSet());
     }
 
     /** Tells fans to reconnect, which takes them to another instance, instead of letting them time out. */
