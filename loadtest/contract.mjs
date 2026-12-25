@@ -17,6 +17,7 @@ async function call(method, path, { body, token } = {}) {
     method,
     headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
     body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000), // a lost network must end the run, not hang it
   });
   const text = await response.text();
   let json = null;
@@ -24,18 +25,19 @@ async function call(method, path, { body, token } = {}) {
   return { status: response.status, json };
 }
 
-// The server's clock minus ours. HTTP dates have whole seconds only, so watch for the moment the second changes.
+// The server's clock minus ours. An HTTP date has whole seconds only: "12:00:05" means between 5 and 6, at some moment between
+// sending and receiving. Each request narrows the possible difference; the middle of what is left is the answer.
 async function clockOffset() {
-  let last = null;
-  for (;;) {
+  let [low, high] = [-Infinity, Infinity];
+  for (let i = 0; i < 40; i++) {
     const sent = Date.now();
-    const response = await fetch(`${base}/api/health`);
-    const now = Date.parse(response.headers.get('date'));
-    const middle = (sent + Date.now()) / 2;
-    if (last !== null && now !== last) return now - middle;
-    last = now;
-    await wait(20);
+    const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(20_000) });
+    const date = Date.parse(response.headers.get('date'));
+    low = Math.max(low, date - Date.now());
+    high = Math.min(high, date + 1000 - sent);
+    await wait(Math.random() * 100);
   }
+  return { offset: (low + high) / 2, error: Math.abs(high - low) / 2 };
 }
 
 function open(since, onBall) {
@@ -45,6 +47,10 @@ function open(since, onBall) {
     if (message.type === 'ball') onBall(message);
   };
   ws.onerror = () => {};
+  ws.opened = new Promise((done) => {
+    ws.onopen = () => { ws.openedAt = Date.now(); done(true); };
+    ws.onclose = () => done(false);
+  });
   return ws;
 }
 const noHoles = (seqs) => seqs.every((seq, i) => i === 0 || seq === seqs[i - 1] + 1);
@@ -54,7 +60,7 @@ const health = await call('GET', '/api/health');
 check('GET /api/health is {"status":"ok"}', health.status === 200 && health.json?.status === 'ok');
 
 const run = Date.now().toString(36);
-const account = (n) => ({ email: `contract-${run}-${n}@example.com`, password: `pw-${run}-${crypto.randomUUID()}`, name: `Contract ${n}` });
+const account = (n) => ({ email: `contract-${run}-${n}@example.com`, password: `pw-${run}-${crypto.randomUUID()}`, name: `Test fan ${n}` });
 const [first, second] = [account(1), account(2)];
 const signup = await call('POST', '/api/auth/signup', { body: { ...first, role: 'ADMIN' } });
 check('signup returns token and user', signup.status === 201 && !!signup.json?.token && !!signup.json?.user, signup.status);
@@ -80,33 +86,39 @@ check('every ball has commentary', settled.length > 0 && settled.every((b) => b.
 console.log(`      of these, written by AI: ${settled.filter((b) => b.commentaryStatus === 'GENERATED').length}`);
 
 // ---- realtime
-const offset = await clockOffset();
+const { offset, error } = await clockOffset();
 const latencies = [];
 const seen = Array.from({ length: clients }, () => []);
-const sockets = seen.map((seqs) => open(lastSeq, (ball) => {
-  seqs.push(ball.seq);
-  const age = Date.now() + offset - Date.parse(ball.data.timestamp);
-  if (seqs.live) latencies.push(age);
-}));
-await wait(4000);
-seen.forEach((seqs) => { seqs.live = true; }); // replayed balls are old, so only count from here
-await wait(15000);
+const sockets = [];
+for (const seqs of seen) { // fans arrive over 10 s, as people do; one address opening 50 at once measures the host's proxy instead
+  const ws = open(lastSeq, (ball) => {
+    seqs.push(ball.seq);
+    const bowled = Date.parse(ball.data.timestamp) - offset;
+    if (bowled > ws.openedAt + error) latencies.push(Date.now() - bowled); // earlier balls are the replay
+  });
+  sockets.push(ws);
+  await wait(10_000 / clients);
+}
+const connected = (await Promise.all(sockets.map((ws) => Promise.race([ws.opened, wait(15_000)])))).filter(Boolean).length;
+check(`${clients} fans connected`, connected === clients, connected);
+await wait(20_000);
 // One fan leaves for 8 seconds, then comes back with the last seq it has.
 const leaver = seen[0];
+sockets[0].onmessage = null;
 sockets[0].close();
-await wait(200);
 const before = leaver.length;
 await wait(8000);
-leaver.live = false;
 const back = open(leaver.at(-1), (ball) => leaver.push(ball.seq));
-await wait(4000);
+await Promise.race([back.opened, wait(15_000)]);
+await wait(3000);
 [...sockets, back].forEach((ws) => ws.close());
 latencies.sort((a, b) => a - b);
 const slowest = Math.round(latencies.at(-1) ?? NaN);
-check(`${clients} fans got balls`, seen.every((seqs) => seqs.length > 5), `${latencies.length} live deliveries`);
+const at = (part) => Math.round(latencies[Math.floor((latencies.length - 1) * part)]);
+check(`${clients} fans got balls`, seen.every((seqs) => seqs.length >= 6), `${latencies.length} live deliveries`);
 check('no fan missed or repeated a ball', seen.every(noHoles));
 check('every live ball within 1 s', latencies.length > 0 && slowest < 1000,
-  `median ${Math.round(latencies[latencies.length >> 1])} ms, slowest ${slowest} ms, clock error up to about 0.1 s`);
+  `median ${at(0.5)} ms, p99 ${at(0.99)} ms, slowest ${slowest} ms, clock error up to ${Math.round(error)} ms`);
 check('a fan who was away 8 s got the missed balls', leaver.length - before >= 3 && noHoles(leaver), `${leaver.length - before} balls`);
 
 // ---- predictions
