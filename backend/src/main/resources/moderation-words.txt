@@ -1,0 +1,51 @@
+# Abusive words and phrases that are always blocked, one per line, lower case. This list has to contain them to work.
+# It is a safety net for when the AI moderator is away, not a complete list.
+fuck
+fucker
+fucking
+fucked
+motherfucker
+shit
+bullshit
+bitch
+bitches
+bastard
+bastards
+asshole
+assholes
+arsehole
+dick
+dickhead
+cunt
+wanker
+prick
+slut
+whore
+retard
+retarded
+idiot
+idiots
+moron
+morons
+loser
+losers
+scum
+kill yourself
+kys
+go die
+i will kill you
+hate you
+chutiya
+chutiye
+madarchod
+behenchod
+bhenchod
+bhosdike
+gandu
+harami
+randi
+kutta
+kutte
+muji
+machikne
+randiko

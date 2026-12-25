@@ -43,7 +43,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/ws").permitAll() // same public data as the REST reads
                         // Listed one by one, so a later personal endpoint under /api/matches is not public by accident.
                         .requestMatchers(HttpMethod.GET, "/api/matches", "/api/matches/*", "/api/matches/*/snapshot",
-                                "/api/matches/*/balls",                                "/api/matches/*/leaderboard").permitAll()
+                                "/api/matches/*/balls", "/api/matches/*/leaderboard", "/api/matches/*/chat",
+                                "/api/matches/*/summary").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/matches/*/ask").permitAll() // limited per address
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .anyRequest().authenticated()) // secure by default: new endpoints start out protected
                 .oauth2ResourceServer(o -> o
