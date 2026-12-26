@@ -21,7 +21,7 @@ class SummaryIT extends IntegrationTest {
     @Test
     void summarisesAFinishedInningsOnceFromStoredData() throws Exception {
         seedDemoMatch();
-        ai.answers((i, facts) -> "Arin Vale made 999 and won the cup!"); // must not be believed
+        ai.answers((i, facts) -> "Ranveer Singh made 999 and won the cup!"); // must not be believed
         mvc.perform(get("/api/matches/demo/summary")).andExpect(status().isOk()).andExpect(jsonPath("$.summary").isEmpty());
         mvc.perform(get("/api/matches/nope/summary")).andExpect(status().isNotFound());
 

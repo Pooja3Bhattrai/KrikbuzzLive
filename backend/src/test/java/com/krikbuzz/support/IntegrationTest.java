@@ -108,7 +108,7 @@ public abstract class IntegrationTest {
         redis.delete(rateLimitKeys());
     }
 
-    /** Loads the real demo match, using the same script as production. */
+    /** Loads the real demo match, using the same scripts as production. */
     protected void seedDemoMatch() {
         seedMatch("demo");
     }
@@ -116,8 +116,10 @@ public abstract class IntegrationTest {
     /** The demo match under another id. Feeds stay in memory between tests, so WebSocket tests need fresh ids. */
     protected void seedMatch(String id) {
         try {
-            String script = new ClassPathResource("db/migration/V5__demo_match.sql").getContentAsString(StandardCharsets.UTF_8);
-            jdbc.execute(script.replace("'demo'", "'" + id + "'"));
+            for (String file : new String[] {"V5__demo_match.sql", "V8__bollywood_names.sql"}) {
+                String script = new ClassPathResource("db/migration/" + file).getContentAsString(StandardCharsets.UTF_8);
+                jdbc.execute(script.replace("'demo'", "'" + id + "'"));
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

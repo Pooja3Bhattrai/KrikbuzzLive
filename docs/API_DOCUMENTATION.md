@@ -78,7 +78,7 @@ the caller's own row when a token is sent.
 
 ## Ask the Match
 
-    POST /api/matches/demo/ask   {"question":"Who is the top scorer?"}   ->   {"answer":"Arin Vale is the top scorer with ..."}
+    POST /api/matches/demo/ask   {"question":"Who is the top scorer?"}   ->   {"answer":"Ranveer Singh is the top scorer with ..."}
 
 Up to 200 characters. It covers the score, run rate, overs, target, wickets, last wicket, extras, top scorer, best bowler, most sixes and
 fours, one player's figures, a numbered over, the last over, the last ball, and who is batting or bowling. It uses the current innings unless

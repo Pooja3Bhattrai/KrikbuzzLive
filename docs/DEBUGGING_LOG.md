@@ -2,6 +2,18 @@
 
 Real bugs found in this project: what we saw, how we found the cause, the fix, and the proof. Newest first.
 
+## 2026-12-26: a one-word team name could be swapped
+
+**Symptom.** Found while renaming the teams to "Dhurandhar" and "King": the AI fact check accepted "Dhurandhar need 45 runs" as a rewording of
+"King need 45 runs".
+
+**Cause.** At the start of a sentence, a word counts as a name when a second capitalised word or a known verb follows. "Himalayan Hawks" had
+the second word; "King need" had neither.
+
+**Fix.** `Grounding` now also knows the verbs that follow a team, such as "need", "won", "lost" and "finished".
+
+**Proof.** Six new cases in `GroundingTest` failed before the fix and pass now.
+
 ## 2026-12-25: a name at the start of a sentence was not seen as a name
 
 **Symptom.** A unit test for the AI fact check failed: a correct rewording was refused.

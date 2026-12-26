@@ -50,7 +50,7 @@ class CommentaryIT extends IntegrationTest {
         ai.answers((i, input) -> "1: Six! That is huge!\n2: A massive six over midwicket!\n3: A quick single.");
         commentary.writeWithAi(DEMO);
         assertThat(ai.inputs).hasSize(1);
-        assertThat(ai.inputs.getFirst()).doesNotContain("Vale"); // the model never sees names
+        assertThat(ai.inputs.getFirst()).doesNotContain("Singh"); // the model never sees names
         assertThat(lines()).element(0).isEqualTo("Six! That is huge!");
         assertThat(lines()).element(1).asString().isNotBlank().doesNotContain("six"); // our own line instead
         assertThat(lines()).element(2).isEqualTo("A quick single.");

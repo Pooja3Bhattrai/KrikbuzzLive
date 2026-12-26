@@ -17,7 +17,8 @@ public final class Grounding {
             "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "twenty", "thirty", "forty",
             "fifty", "hundred", "century", "half-century", "double", "triple", "dozen", "duck", "record", "won", "lost", "win", "wins", "tied");
 
-    private static final Pattern NAME_FOLLOWS = Pattern.compile("\\s+(?:\\p{Lu}\\p{Ll}+|(?:is|are|has|have|had|was|were|leads?|tops?|and|made|scored|hit|took|now|just)\\b)");
+    private static final Pattern NAME_FOLLOWS = Pattern.compile("\\s+(?:\\p{Lu}\\p{Ll}+|(?:is|are|has|have|had|was|were|leads?|tops?|and|made|scored|hit|took|now|just"
+            + "|needs?|needed|requires?|won|wins?|lost|lose|finish(?:ed)?|ended|chas(?:e|ed|ing)|reached|posted|batted)\\b)");
     private static final Set<String> OPENERS = Set.of("it", "there", "that", "this", "these", "they", "he", "she", "who", "what",
             "with", "leading", "currently", "so", "right", "after", "here", "over", "nobody");
 
@@ -47,7 +48,7 @@ public final class Grounding {
         return keys;
     }
 
-    /** Every word starts a sentence with a capital, so there a name shows only by what follows: "Arin Vale", "Kohli leads". */
+    /** Every word starts a sentence with a capital, so there a name shows only by what follows: "Arin Vale", "King need". */
     private static boolean isName(String text, int start, int end) {
         return Character.isUpperCase(text.charAt(start))
                 && (!startsSentence(text, start) || NAME_FOLLOWS.matcher(text).region(end, text.length()).lookingAt()

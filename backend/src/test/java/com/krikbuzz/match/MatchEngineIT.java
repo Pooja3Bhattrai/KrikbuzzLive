@@ -212,7 +212,7 @@ class MatchEngineIT extends IntegrationTest {
                 .andExpect(jsonPath("$.balls[0].commentaryStatus").value("PENDING"))
                 .andExpect(jsonPath("$.balls[1].wicket").value(true))
                 .andExpect(jsonPath("$.balls[1].ball").value(1))
-                .andExpect(jsonPath("$.balls[1].dismissedPlayer").value("Arin Vale"))
+                .andExpect(jsonPath("$.balls[1].dismissedPlayer").value("Ranveer Singh"))
                 .andExpect(jsonPath("$.balls[1].score.wickets").value(1));
         mvc.perform(get("/api/matches")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("demo")).andExpect(jsonPath("$[0].innings.runs").value(5));

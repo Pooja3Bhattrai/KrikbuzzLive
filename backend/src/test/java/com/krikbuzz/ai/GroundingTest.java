@@ -33,6 +33,14 @@ class GroundingTest {
         assertThat(Grounding.sameFacts(FACT, text)).isFalse();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"need", "won", "lost", "finished", "require", "chased"})
+    void anotherTeamWithAOneWordNameIsRefused(String verb) {
+        String fact = "King " + verb + " 45 runs from 30 balls.";
+        assertThat(Grounding.sameFacts(fact, fact)).isTrue();
+        assertThat(Grounding.sameFacts(fact, fact.replace("King", "Dhurandhar"))).isFalse();
+    }
+
     @Test
     void swappedPlayersAreRefused() {
         assertThat(Grounding.sameFacts("Top: Arin Vale 45, Dev Marlow 30.", "Top: Dev Marlow 45, Arin Vale 30.")).isFalse();

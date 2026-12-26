@@ -145,7 +145,7 @@ class ChatIT extends IntegrationTest {
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Integer>> calls = new ArrayList<>();
             for (int i = 0; i < 20; i++) {
-                calls.add(pool.submit(() -> say(token, "Go Hawks!").andReturn().getResponse().getStatus()));
+                calls.add(pool.submit(() -> say(token, "Go Dhurandhar!").andReturn().getResponse().getStatus()));
             }
             for (var call : calls) statuses.add(call.get());
         }
