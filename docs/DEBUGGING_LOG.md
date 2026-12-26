@@ -2,6 +2,17 @@
 
 Real bugs found in this project: what we saw, how we found the cause, the fix, and the proof. Newest first.
 
+## 2026-12-26: offline, the home page forgot the score
+
+**Symptom.** Refreshing the home page without a network showed "Cannot reach the server", although the last scorecard was saved.
+
+**Cause.** Only the match page read the saved scorecard, and only the match page saved one. The browser test covered only that page.
+
+**Fix.** The home page now shows the saved scores with "Not live" and the time they were saved. While online it also saves the scorecard, at
+most every 30 s, so a fan who never opened a match has one too.
+
+**Proof.** A new browser test, on desktop and phone: open only the home page, go offline, reload, open the scorecard, go online again.
+
 ## 2026-12-26: a one-word team name could be swapped
 
 **Symptom.** Found while renaming the teams to "Dhurandhar" and "King": the AI fact check accepted "Dhurandhar need 45 runs" as a rewording of

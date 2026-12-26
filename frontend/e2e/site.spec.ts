@@ -274,6 +274,24 @@ test('the scorecard opens without a network, and says that it is not live', asyn
   expectNoHoles(await page.getByRole('tab', { name: 'Ball by ball' }).click().then(() => seqs(page)));
 });
 
+test('the home page shows the last score without a network, also when no match was opened', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /Watch live/ })).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).join())).toContain('krikbuzz.scorecard.demo');
+  await context.setOffline(true);
+  await page.reload();
+  const card = page.getByRole('link', { name: /Open the last scorecard/ });
+  await expect(card).toContainText(/Not live.*\d+\/\d+.*Saved/);
+  await expect(page.getByText(/Scores may be out of date/)).toBeVisible();
+  await shot(page, 'home-offline');
+  await card.click();
+  await expect(page.getByText(/Not live. This is the score you last saw/)).toBeVisible();
+  await page.goBack();
+  await context.setOffline(false);
+  await expect(page.getByRole('link', { name: /Watch live/ })).toBeVisible({ timeout: 15_000 });
+});
+
 test('a question asked by voice is answered on screen and aloud', async ({ page }) => {
   await page.addInitScript(() => { // no microphone here, so only the browser's speech service is replaced
     const w = window as unknown as Record<string, unknown>;

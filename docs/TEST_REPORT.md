@@ -7,7 +7,7 @@ Run on 2026-12-25, backend and browser tests again on 2026-12-26, on the develop
 | Backend unit | `./dev.sh test` | 143 passed |
 | Backend integration, real PostgreSQL and Redis | `./dev.sh test` | 89 passed |
 | Type check and frontend logic | `cd frontend && npx tsc --noEmit && npm test` | 23 passed |
-| Browser, desktop and phone, production build | `./dev.sh e2e` | 22 passed |
+| Browser, desktop and phone, production build | `./dev.sh e2e` | 24 passed |
 | Contract of the brief, 50 fans | `node loadtest/contract.mjs http://localhost:8091` | 28 of 28 checks passed |
 | Load, 50 fans, 60 s | `loadtest/measure.sh 50 60` | No ball lost or repeated |
 | Load, 500 fans, 45 s | `loadtest/measure.sh 500 45` | No ball lost or repeated |
