@@ -20,7 +20,7 @@ Built for a full-stack assessment. The `demo` match never stops: a ball about ev
 | Several API servers, joined by Redis Pub/Sub | Working, tested with two |
 | Bonus: installable app whose last scorecard opens offline | Working, tested |
 | Bonus: Ask the Match by voice, answered aloud (where the browser supports it) | Working, tested with a simulated microphone |
-| AI through Gemini, Groq or OpenRouter | Working with a real Gemini key: commentary, moderation and rewording. Groq and OpenRouter tested against a stand-in server only |
+| AI through Gemini, Groq or OpenRouter | Commentary and moderation checked on the live site with Gemini, rewording of answers on a local copy. Groq and OpenRouter tested against a stand-in server only |
 | Docker | Both images are built and run by Railway. The Compose file is **not yet run**: the development machine has no Docker |
 | Deployment | Live on Railway (Singapore): website, API, PostgreSQL, Redis |
 

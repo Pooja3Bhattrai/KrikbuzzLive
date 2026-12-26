@@ -9,10 +9,10 @@ Checked on 2026-12-25 against the official Round 2 brief (21 to 27 December 2026
 |---|---|---|---|
 | M1 Accounts, fan and admin | 10 | Done | |
 | M2 Live feed, `seq`, correct scorecard | 12 | Done | |
-| M3 Realtime within 1 s, replay after reconnect | 20 | Done: 50 fans, slowest 35 ms | Live: 50 fans, nothing lost, median 75 ms; the slowest ball must be measured on a good network |
+| M3 Realtime within 1 s, replay after reconnect | 20 | Done: 50 fans, slowest 35 ms | Live, from GitHub's network: 50 fans, nothing lost, slowest 395 ms |
 | M4 Predictions and leaderboard | 15 | Done | |
-| M5 Chat, 5 per 10 s, moderation with 422 | 10 | Done with rules | AI moderation needs a key |
-| M6 Commentary for every ball, Ask the Match | 18 | Done with rules | AI commentary needs a key with enough quota |
+| M5 Chat, 5 per 10 s, moderation with 422 | 10 | Done | Live: Gemini moderates, rules take over if it is away |
+| M6 Commentary for every ball, Ask the Match | 18 | Done | Live: Gemini writes lines while somebody watches, within a daily limit; rules write the rest |
 | M7 Phone, loading, empty and error states, keyboard | 15, with tests, documents and commits | Done | No screen reader was used |
 | G1 Two servers through Redis | | Done | |
 | G2 Innings summary, three highlights | | Done | |
@@ -64,7 +64,7 @@ The rest is the detailed list. **Partly** means that something is still unproven
 | Every ball gets one line, never blocks the match | `commentary` | `CommentaryIT` | Done with rules; partly with AI |
 | Ask the Match invents nothing | `ask`, `Grounding` | `AskIT` | Done |
 | Roles enforced by the server; BCrypt; validation | `SecurityConfig` | `AuthApiIT` | Done |
-| PostgreSQL, Flyway, constraints, indexes | `db/migration` V1 to V7 | `SchemaConstraintsIT` | Done |
+| PostgreSQL, Flyway, constraints, indexes | `db/migration` V1 to V8 | `SchemaConstraintsIT` | Done |
 | Structured logs, health checks | `application.yml` | JSON logs; readiness | Done |
 | Pages: home, match, scorecard, commentary, statistics, predictions, leaderboard, chat, ask, login, signup, profile | `frontend/` | 22 browser tests | Done |
 | Loading, empty, error, offline and reconnecting states; keyboard; labels | `frontend/` | Browser tests, partly by eye | Done |

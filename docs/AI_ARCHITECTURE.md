@@ -84,7 +84,8 @@ is stored once per innings in `match_events`.
 `GET /actuator/metrics/krikbuzz.ai.calls` (admin) counts calls by purpose and outcome. `krikbuzz.commentary.checked` counts accepted and refused
 lines, and `krikbuzz.chat.moderated` counts decisions by moderator.
 
-## Not proven yet
+## What is proven
 
-Tests use a scripted model and a local HTTP server. No real provider has been called, so the quality of real answers, and how often the
-checks refuse them, is unknown.
+The automatic tests use a scripted model and a local HTTP server, so they never depend on a provider. Commentary and moderation were also checked
+with Gemini on the live site, and rewording on a local copy: see [Test report](TEST_REPORT.md#real-ai). These were short checks, so how often
+real lines are refused over a longer time is still unknown.
