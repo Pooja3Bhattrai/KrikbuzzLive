@@ -151,6 +151,38 @@ test('sign up, predict, get points, log out and in again', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Asha Fan' })).toBeVisible();
 });
 
+test('only an admin can bowl a ball from the page', async ({ page }) => {
+  const button = page.getByRole('button', { name: 'Bowl a ball' });
+  await signUp(page);
+  await expect(page.getByTestId('score')).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+
+  await page.goto('/match/demo');
+  await expect(page.getByTestId('score')).toBeVisible();
+  await expect(button).toHaveCount(0); // a guest
+
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(process.env.ADMIN_EMAIL!);
+  await page.getByLabel('Password').fill(process.env.ADMIN_PASSWORD!);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).not.toHaveURL(/login/);
+  await page.goto('/match/demo');
+  const answer = page.waitForResponse(/simulate/);
+  await button.click();
+  const { balls } = await (await answer).json();
+  expect(balls).toHaveLength(1);
+  await expect(page.getByText(/^Bowled: .+ to .+/)).toBeVisible();
+  await expect(page.locator(`[data-seq="${balls[0].seq}"]`)).toBeVisible(); // it came over the WebSocket
+  expectNoHoles(await seqs(page));
+  await shot(page, 'admin');
+
+  await page.route(/simulate/, (route) => route.fulfill({ status: 403, json: { detail: 'You are not allowed to do this' } }));
+  await button.click();
+  await expect(page.getByText('You are not allowed to do this')).toBeVisible();
+  await expect(button).toBeEnabled();
+});
+
 test('signup explains a refused email, and unknown pages and matches say so', async ({ page }) => {
   const email = await signUp(page);
   await page.goto('/profile');

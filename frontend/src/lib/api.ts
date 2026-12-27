@@ -84,6 +84,8 @@ export const api = {
   matches: () => request<Match[]>('/api/matches'),
   snapshot: (id: string, balls: number) => request<Snapshot>(`${match(id)}/snapshot?balls=${balls}`),
   ballsAfter: (id: string, since: number, limit: number) => request<{ balls: Ball[] }>(`${match(id)}/balls?since=${since}&limit=${limit}`),
+  /** Admins only; the server checks the role. */
+  bowl: (id: string) => request<{ balls: Ball[] }>(`${match(id)}/simulate?balls=1`, { method: 'POST' }),
   chat: (id: string, before?: number) => request<{ messages: ChatMessage[]; hasMore: boolean }>(`${match(id)}/chat${before ? `?before=${before}` : ''}`),
   say: (id: string, text: string) => request<ChatMessage>(`${match(id)}/chat`, { method: 'POST', body: { text } }),
   ask: (id: string, question: string) => request<{ answer: string }>(`${match(id)}/ask`, { method: 'POST', body: { question } }),

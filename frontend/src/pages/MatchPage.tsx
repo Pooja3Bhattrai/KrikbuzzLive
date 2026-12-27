@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { AdminBar } from '../components/AdminBar';
 import { AskPanel } from '../components/AskPanel';
 import { ChatPanel } from '../components/ChatPanel';
 import { Commentary } from '../components/Commentary';
@@ -72,6 +73,7 @@ export function MatchPage() {
       <Scoreboard snapshot={snapshot} status={status} savedAt={savedAt} />
       <div className="mx-auto grid max-w-6xl items-start gap-4 px-4 py-4 lg:grid-cols-[1fr_22rem]">
         <div className="min-w-0">
+          <AdminBar matchId={id} />
           <SummaryCard matchId={id} live={summary} />
           <Tabs tabs={tabs} active={active} onChange={setTab} />
           <div role="tabpanel" id="panel" aria-labelledby={`tab-${active}`} tabIndex={0}
