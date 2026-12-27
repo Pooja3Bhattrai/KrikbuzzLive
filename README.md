@@ -58,6 +58,8 @@ and Node.js 22.12 or newer. The browser tests also need Google Chrome.
 | Fan | `fan@krikbuzz.example` | `watch-cricket-live` |
 | Admin | Sent privately with the submission | |
 
+The admin sees a "Bowl a ball" button on the match page. Fans do not, and the server refuses them with 403.
+
 The fan's password is public on purpose: it is an ordinary account without special rights. The server creates it when `DEMO_FAN_EMAIL` and
 `DEMO_FAN_PASSWORD` are set, so for a local copy put both values in `.env`. You can also sign up. An admin password in a public repository
 would let anyone control the match, so it is not here; on a local copy `./dev.sh setup` writes a random one into your own `.env`.
@@ -90,23 +92,27 @@ Results are in the [test report](docs/TEST_REPORT.md).
 ## AI usage log
 
 This project was built with Claude Code, an AI coding assistant by Anthropic. It wrote most of the code, tests and documentation from the
-author's requirements. The author directed the work phase by phase, set the constraints, and makes every commit.
+author's requirements. The author directed the work phase by phase, set the constraints, and has made every commit since 25 December.
 
 | Date | Work | What AI did | What the author decided or checked |
 |---|---|---|---|
 | 23 Dec | Schema, login, roles | Code, migrations, tests | The brief, the stack |
 | 23 Dec | Scoring, simulator, replay API, WebSocket | Code, tests, load test | Started each phase |
-| 24 Dec | Predictions, leaderboard, website | Code, browser tests | Opened the site and reported problems |
+| 24 Dec | Predictions, leaderboard, website | Code, browser tests | Asked for a real website and opened it |
 | 25 Dec | Audit and three fixes: late ball, wrong scoreboard, unlimited login attempts | Found, reproduced and fixed them | Which stage to do, public repository, private email |
 | 25 Dec | Chat, moderation, commentary, Ask the Match, summary, Docker files | Code, tests, documents | Constraints: no invented numbers, no mock answers, no secrets in Git |
 | 25 Dec | Offline scorecard, voice, contract check | Code, tests, documents | The official brief |
+| 25 Dec | Deployment and live check | Deployment, checks with 50 fans | Set the AI key, started the check, opened the live link |
+| 26 Dec | New team and player names; saved score on the home page | Migration, fix, tests | Chose the names; found the home page error without internet |
+| 27 Dec | Fewer AI calls; "Bowl a ball" button for admins | Found the refused AI calls in the logs, code, tests | Asked whether the two extra items were done; found that admins had no button; approved both changes |
 
-Mistakes that AI made and how they were found are in the [debugging log](docs/DEBUGGING_LOG.md). In the running app, AI writes commentary, judges
+The [full AI usage log](docs/AI_USAGE_LOG.md) lists the requests, rules, decisions and AI mistakes, and the
+[debugging log](docs/DEBUGGING_LOG.md) explains each bug. In the running app, AI writes commentary, judges
 chat messages and rewords answers, and it never supplies a number: [AI architecture](docs/AI_ARCHITECTURE.md).
 
 ## Documentation
 
 [Architecture](ARCHITECTURE.md) · [Database](docs/DATABASE_DESIGN.md) · [API](docs/API_DOCUMENTATION.md) ·
 [WebSocket](docs/WEBSOCKET_FLOW.md) · [AI](docs/AI_ARCHITECTURE.md) · [Scalability](docs/SCALABILITY.md) · [Learning guide](docs/LEARNING_GUIDE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) ·
-[Debugging log](docs/DEBUGGING_LOG.md) · [Test report](docs/TEST_REPORT.md) ·
+[Debugging log](docs/DEBUGGING_LOG.md) · [AI usage log](docs/AI_USAGE_LOG.md) · [Test report](docs/TEST_REPORT.md) ·
 [Requirements audit](docs/ROUND_2_REQUIREMENTS_AUDIT.md) · [Interview preparation](docs/INTERVIEW_PREPARATION.md)

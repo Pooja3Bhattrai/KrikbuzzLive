@@ -131,7 +131,7 @@ The bigger the audience, the more these matter: [SCALABILITY.md](docs/SCALABILIT
 | `/ask` is public, limited per address | The contract asks for no sign-in, and the data is public | Fans who share an address share the limit |
 | If AI cannot moderate, a stricter word filter decides and is recorded as the moderator | Chat keeps working and nothing is approved silently | Rules miss insults that need understanding; `CHAT_WHEN_AI_IS_AWAY=reject` is the strict alternative |
 | Statistics are calculated in the browser from the balls it already has | Always live, without another request | Only the current innings |
-| The last scorecard is saved by the page, and the service worker never stores API answers | Offline, a fan sees the last score clearly marked "Not live" with its time | Only a match opened before is available offline |
+| The last scorecard is saved by the page, and the service worker never stores API answers | Offline, a fan sees the last score clearly marked "Not live" with its time | The site must have been opened once before; the score is as old as the last save |
 | Voice questions use the browser's own speech recognition | No audio passes through our server, and no extra key | Not every browser has it, and then the button is hidden; Chrome sends the audio to Google |
 | Demo innings numbers never reset | Sequence and prediction keys stay unique while the match loops | The UI must turn innings 7 into "game 4, first innings" |
 

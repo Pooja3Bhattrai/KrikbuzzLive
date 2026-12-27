@@ -2,17 +2,51 @@
 
 Real bugs found in this project: what we saw, how we found the cause, the fix, and the proof. Newest first.
 
+| Date | Bug | Found by |
+|---|---|---|
+| 27 Dec | Every AI summary was refused | Checking the live site before submitting |
+| 27 Dec | The live AI stopped answering overnight | Live logs |
+| 26 Dec | Offline, the home page forgot the score | The author, using the live site |
+| 26 Dec | A one-word team name could be swapped | Renaming the teams |
+| 25 Dec | The live AI refused every request | Live check |
+| 25 Dec | One ball seemed to take more than 1 s | Live check from the laptop |
+| 25 Dec | A name at the start of a sentence was not seen as a name | Unit test |
+| 25 Dec | On a phone, the chat would open at its oldest message | Browser test |
+| 25 Dec | A login test failed only on a busy computer | Integration test |
+| 25 Dec | 600 wrong passwords, none refused | Audit |
+| 25 Dec | The batting figures did not add up to the score | Audit |
+| 25 Dec | A ball came 17.7 seconds late | Audit |
+| 25 Dec | The offline page stayed blank | Browser test |
+| 24 Dec | The browser tests passed but never ended | Test run |
+
+## 2026-12-27: every AI summary was refused
+
+**Symptom.** Live commentary came from the AI again, but the innings summary still had our plain text, and the logs showed no error.
+
+**How it was found.** We sent real reports to the real model and gave its answers to `Grounding`: 0 of 8 passed.
+
+**Cause.** Two things. The model moved facts around, which the check refuses on purpose. And the check took "The" in "The top scorer" for a name,
+because "top" follows it, so any answer with a different number of sentences starting with "The" failed.
+
+**Fix.** "The" and "Their" are known sentence openers now. The instruction asks for one sentence per sentence, in the same order. The rule for numbers and
+names is as strict as before.
+
+**Proof.** `theWordTheIsNotAName` failed before the fix. It also checks that another player or swapped numbers are still refused. Of 12 new answers from
+the real model, 12 passed.
+
 ## 2026-12-27: the live AI stopped answering overnight
 
 **Symptom.** From 5:41 AM the logs showed `AI summary failed: HTTP 429`, again and again. Fans saw only the rule-based texts.
 
 **Cause.** The demo match runs day and night, and every finished innings (about every 5 minutes) asked the AI for a summary, even with nobody
-watching. Together with commentary, this most likely used up the free daily quota. We inferred that from the logs, not from the provider's dashboard.
+watching. Together with commentary, this most likely used up the free daily quota. We did not see the quota itself, but AI worked again
+after 1:30 PM, when Google resets daily quotas (midnight Pacific time).
 
 **Fix.** `SummaryService` asks the AI only for matches that somebody is watching, as commentary already did. The summary and its three
 highlights are still stored for every innings.
 
-**Proof.** `asksTheAiOnlyWhenSomebodyIsWatching` in `SummaryIT`: no AI request without viewers, one with a viewer.
+**Proof.** `asksTheAiOnlyWhenSomebodyIsWatching` in `SummaryIT`: no AI request without viewers, one with a viewer. On the live site, watched for 75 s
+after the reset, AI commentary arrived again.
 
 ## 2026-12-26: offline, the home page forgot the score
 
@@ -36,6 +70,28 @@ the second word; "King need" had neither.
 **Fix.** `Grounding` now also knows the verbs that follow a team, such as "need", "won", "lost" and "finished".
 
 **Proof.** Six new cases in `GroundingTest` failed before the fix and pass now.
+
+## 2026-12-25: the live AI refused every request
+
+**Symptom.** After the deployment, all live commentary was rule-based. The logs showed HTTP 400 from Gemini for every request.
+
+**Cause.** The same code and model worked on the laptop with the key from `.env`, so the difference had to be in the live settings. Trying damaged
+keys (one letter missing, quotes around it) gave the same 400. So the key had most likely been pasted wrongly on the hosting service.
+
+**Fix.** The author entered the key again and deployed. No code changed.
+
+**Proof.** Watched for about 80 s, the live match got 20 AI lines and 11 rule-based ones. During the fault, fans still got commentary and chat, from the
+fallback rules.
+
+## 2026-12-25: one ball seemed to take more than 1 second
+
+**Symptom.** The live check from the laptop had a median of 75 ms, but the slowest ball took 1,029 ms. The limit is 1 s.
+
+**Cause.** The laptop's Wi-Fi. During that run, a ping to its own router took up to 866 ms.
+
+**Fix.** Nothing in the app. The check now also measures the difference between the two clocks, and it runs from GitHub's network.
+
+**Proof.** 50 fans, 685 deliveries, slowest 395 ms: [test report](TEST_REPORT.md#live-site).
 
 ## 2026-12-25: a name at the start of a sentence was not seen as a name
 
@@ -130,3 +186,14 @@ module script with one. The cache compares the headers named in `Vary`, so it fo
 **Fix.** `cache.match(request, { ignoreVary: true })`. This is safe because each file name contains a hash of its content.
 
 **Proof.** `the scorecard opens without a network, and says that it is not live` failed before and passes now, on desktop and phone.
+
+## 2026-12-24: the browser tests passed but never ended
+
+**Symptom.** `./dev.sh e2e` hung after its last test.
+
+**Cause.** The cleanup stopped the test servers by reading variables that were local to a function. The function had already ended, so the list was empty
+and the servers kept running.
+
+**Fix.** The variables are global, and the exit trap stops every server that the script started.
+
+**Proof.** The command ends by itself and removes its database, also in the run on 27 December: 26 passed.

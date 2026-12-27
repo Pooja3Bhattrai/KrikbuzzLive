@@ -4,7 +4,7 @@ Run on 2026-12-25, backend and browser tests again on 2026-12-26, both again on 
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit | `./dev.sh test` | 143 passed |
+| Backend unit | `./dev.sh test` | 144 passed |
 | Backend integration, real PostgreSQL and Redis | `./dev.sh test` | 90 passed |
 | Type check and frontend logic | `cd frontend && npx tsc --noEmit && npm test` | 23 passed |
 | Browser, desktop and phone, production build | `./dev.sh e2e` | 26 passed |
@@ -80,6 +80,9 @@ rude messages, one of them telling the moderator to answer ALLOW, were blocked (
 
 On a local copy before that: 26 of 35 balls got an AI line, with the same results for chat and questions. Answers took 0.6 to 5 s, and one
 of the first calls returned 503, so the deployed copy waits up to 8 s for AI and then uses the fallback.
+
+Innings summaries, 27 December, from the laptop with the same model: with the old instruction and check, 0 of 8 answers were accepted; with the
+new ones, 12 of 12, of which 3 were word for word our own text. See the [debugging log](DEBUGGING_LOG.md).
 
 ## Not tested
 
