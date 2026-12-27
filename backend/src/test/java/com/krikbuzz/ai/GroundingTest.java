@@ -45,4 +45,15 @@ class GroundingTest {
     void swappedPlayersAreRefused() {
         assertThat(Grounding.sameFacts("Top: Arin Vale 45, Dev Marlow 30.", "Top: Dev Marlow 45, Arin Vale 30.")).isFalse();
     }
+
+    @Test
+    void theWordTheIsNotAName() {
+        String report = "King finished on 130/7. The top scorer was Shah Rukh Khan (32 off 34). Dhurandhar won by 34 runs. The batters hit 8 fours.";
+        assertThat(Grounding.sameFacts(report, "King finished on 130/7. Their top scorer was Shah Rukh Khan with 32 off 34. "
+                + "Dhurandhar won by 34 runs. Along the way, the batters hit 8 fours.")).isTrue();
+        assertThat(Grounding.sameFacts(report, "King finished on 130/7. The top scorer was Bobby Deol with 32 off 34. "
+                + "Dhurandhar won by 34 runs. The batters hit 8 fours.")).isFalse();
+        assertThat(Grounding.sameFacts(report, "King finished on 130/7. The top scorer was Shah Rukh Khan with 34 off 32. "
+                + "Dhurandhar won by 34 runs. The batters hit 8 fours.")).isFalse();
+    }
 }

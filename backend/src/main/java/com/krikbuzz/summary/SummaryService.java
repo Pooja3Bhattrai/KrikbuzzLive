@@ -29,9 +29,9 @@ public class SummaryService {
     private static final String EVENT = "INNINGS_SUMMARY";
     private static final Duration AI_TIMEOUT = Duration.ofSeconds(8);
     private static final String REWORD = """
-            Reword this innings report as a lively paragraph of at most five sentences. Keep every number and every name exactly
-            as written and in the same order. Write numbers as digits. Add no fact, name, number or comparison.
-            Answer with the paragraph only.""";
+            Reword this innings report as a lively paragraph. Write exactly one sentence for each sentence of the report, in the
+            same order, and never merge or move them. Keep every number and every name exactly as written. Write numbers as
+            digits. Add no fact, name, number or comparison. Answer with the paragraph only.""";
 
     private final JdbcClient jdbc;
     private final MatchReader matches;
