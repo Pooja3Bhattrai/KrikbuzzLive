@@ -2,6 +2,18 @@
 
 Real bugs found in this project: what we saw, how we found the cause, the fix, and the proof. Newest first.
 
+## 2026-12-27: the live AI stopped answering overnight
+
+**Symptom.** From 5:41 AM the logs showed `AI summary failed: HTTP 429`, again and again. Fans saw only the rule-based texts.
+
+**Cause.** The demo match runs day and night, and every finished innings (about every 5 minutes) asked the AI for a summary, even with nobody
+watching. Together with commentary, this most likely used up the free daily quota. We inferred that from the logs, not from the provider's dashboard.
+
+**Fix.** `SummaryService` asks the AI only for matches that somebody is watching, as commentary already did. The summary and its three
+highlights are still stored for every innings.
+
+**Proof.** `asksTheAiOnlyWhenSomebodyIsWatching` in `SummaryIT`: no AI request without viewers, one with a viewer.
+
 ## 2026-12-26: offline, the home page forgot the score
 
 **Symptom.** Refreshing the home page without a network showed "Cannot reach the server", although the last scorecard was saved.

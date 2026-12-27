@@ -79,6 +79,10 @@ An attacker may talk the model into ALLOW. The word filter runs first and cannot
 SQL collects the total, top scorer, best bowling and three highlights. The model may reword the paragraph under the same `Grounding` check. It
 is stored once per innings in `match_events`.
 
+The model is asked only while somebody is watching the match; otherwise the SQL text is stored as it is. The demo match never stops, so
+asking after every innings used up the free daily quota at night. The cost: a fan who arrives on an empty site sees the plain text until the next
+innings ends. Each server knows only its own viewers, so with several servers one without viewers may store the plain text first.
+
 ## Watching it
 
 `GET /actuator/metrics/krikbuzz.ai.calls` (admin) counts calls by purpose and outcome. `krikbuzz.commentary.checked` counts accepted and refused

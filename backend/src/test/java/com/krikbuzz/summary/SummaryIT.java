@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.krikbuzz.match.simulator.SimulatorService;
 import com.krikbuzz.support.FakeAi;
 import com.krikbuzz.support.IntegrationTest;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -27,10 +28,11 @@ class SummaryIT extends IntegrationTest {
 
         while (finished() < 2) {
             simulator.bowlNow("demo", 20);
-            summaries.writeMissing();
-            summaries.writeMissing();
+            summaries.writeMissing(Set.of("demo"));
+            summaries.writeMissing(Set.of("demo"));
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM match_events", Integer.class)).isEqualTo(2);
+        assertThat(ai.inputs).hasSize(2);
 
         SummaryView summary = summaries.latest("demo").orElseThrow();
         assertThat(summary.innings()).isEqualTo(2);
@@ -40,6 +42,30 @@ class SummaryIT extends IntegrationTest {
         assertThat(summary.wickets()).isEqualTo(jdbc.queryForObject(
                 "SELECT count(dismissal_type) FROM balls WHERE innings_number = 2", Integer.class));
         assertThat(summary.text()).contains(summary.topScorer(), summary.bestBowling()).doesNotContain("999");
+    }
+
+    @Test
+    void asksTheAiOnlyWhenSomebodyIsWatching() {
+        seedDemoMatch();
+        ai.answers((i, facts) -> "What a game! " + facts);
+
+        finishInnings(1);
+        summaries.writeMissing(Set.of());
+        SummaryView unwatched = summaries.latest("demo").orElseThrow();
+        assertThat(ai.inputs).isEmpty();
+        assertThat(unwatched.highlights()).hasSize(3);
+        assertThat(unwatched.text()).contains(unwatched.topScorer()).doesNotContain("What a game!");
+
+        finishInnings(2);
+        summaries.writeMissing(Set.of("demo"));
+        assertThat(ai.inputs).hasSize(1);
+        assertThat(summaries.latest("demo").orElseThrow().text()).startsWith("What a game! ");
+    }
+
+    private void finishInnings(int number) {
+        while (finished() < number) {
+            simulator.bowlNow("demo", 1);
+        }
     }
 
     private int finished() {

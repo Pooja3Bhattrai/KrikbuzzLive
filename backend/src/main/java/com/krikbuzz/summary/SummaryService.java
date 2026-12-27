@@ -8,9 +8,11 @@ import com.krikbuzz.common.ApiException;
 import com.krikbuzz.match.MatchReader;
 import com.krikbuzz.match.scoring.Score;
 import com.krikbuzz.realtime.Announcements;
+import com.krikbuzz.realtime.MatchSocketHandler;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -36,13 +38,16 @@ public class SummaryService {
     private final AiClient ai;
     private final ObjectMapper json;
     private final Announcements announcements;
+    private final MatchSocketHandler sockets;
 
-    SummaryService(JdbcClient jdbc, MatchReader matches, AiClient ai, ObjectMapper json, Announcements announcements) {
+    SummaryService(JdbcClient jdbc, MatchReader matches, AiClient ai, ObjectMapper json, Announcements announcements,
+                   MatchSocketHandler sockets) {
         this.jdbc = jdbc;
         this.matches = matches;
         this.ai = ai;
         this.json = json;
         this.announcements = announcements;
+        this.sockets = sockets;
     }
 
     /** The newest summary, if an innings has finished. */
@@ -56,6 +61,11 @@ public class SummaryService {
 
     /** Writes what is missing: the newest finished innings of each match. */
     void writeMissing() {
+        writeMissing(sockets.watchedMatches());
+    }
+
+    /** AI rewords only what somebody is watching, because an empty stadium would use up the daily AI quota. */
+    void writeMissing(Set<String> watched) {
         List<Finished> missing = jdbc.sql("""
                         SELECT i.*, (SELECT max(seq) FROM balls b WHERE b.match_id = i.match_id AND b.innings_number = i.innings_number) AS last_seq
                         FROM (SELECT DISTINCT ON (match_id) * FROM innings WHERE status = 'COMPLETED'
@@ -66,13 +76,12 @@ public class SummaryService {
                 .query((rs, n) -> new Finished(rs.getString("match_id"), rs.getInt("innings_number"), rs.getLong("last_seq"),
                         rs.getString("batting_team"), rs.getString("bowling_team"), rs.getInt("runs"), rs.getInt("wickets"),
                         rs.getInt("legal_balls"), rs.getObject("target", Integer.class))).list();
-        missing.forEach(this::write);
+        missing.forEach(f -> write(f, watched.contains(f.matchId())));
     }
 
-    private void write(Finished f) {
+    private void write(Finished f, boolean withAi) {
         SummaryView facts = facts(f);
-        String text = ai.complete("summary", REWORD, facts.text(), AI_TIMEOUT).map(r -> r.text().strip())
-                .filter(t -> Grounding.sameFacts(facts.text(), t)).orElse(facts.text());
+        String text = withAi ? reworded(facts.text()) : facts.text();
         var summary = new SummaryView(facts.innings(), facts.battingTeam(), facts.runs(), facts.wickets(), facts.overs(),
                 facts.topScorer(), facts.bestBowling(), facts.highlights(), text);
         // The unique constraint lets one server win when two write the same summary.
@@ -84,6 +93,12 @@ public class SummaryService {
         if (stored == 1) {
             announcements.send(f.matchId(), new SummaryMessage("summary", summary));
         }
+    }
+
+    /** The model's wording, or the original when there is no answer or a fact has changed. */
+    private String reworded(String facts) {
+        return ai.complete("summary", REWORD, facts, AI_TIMEOUT).map(r -> r.text().strip())
+                .filter(t -> Grounding.sameFacts(facts, t)).orElse(facts);
     }
 
     private SummaryView facts(Finished f) {

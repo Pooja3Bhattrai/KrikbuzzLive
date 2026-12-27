@@ -1,11 +1,11 @@
 # Test report
 
-Run on 2026-12-25, backend and browser tests again on 2026-12-26, on the development laptop: Ubuntu 26.04, Core Ultra 5 125U, Java 21, Node 22, PostgreSQL 18, a real Redis. No real AI key in these suites.
+Run on 2026-12-25, backend and browser tests again on 2026-12-26, backend again on 2026-12-27, on the development laptop: Ubuntu 26.04, Core Ultra 5 125U, Java 21, Node 22, PostgreSQL 18, a real Redis. No real AI key in these suites.
 
 | Suite | Command | Result |
 |---|---|---|
 | Backend unit | `./dev.sh test` | 143 passed |
-| Backend integration, real PostgreSQL and Redis | `./dev.sh test` | 89 passed |
+| Backend integration, real PostgreSQL and Redis | `./dev.sh test` | 90 passed |
 | Type check and frontend logic | `cd frontend && npx tsc --noEmit && npm test` | 23 passed |
 | Browser, desktop and phone, production build | `./dev.sh e2e` | 24 passed |
 | Contract of the brief, 50 fans | `node loadtest/contract.mjs http://localhost:8091` | 28 of 28 checks passed |
